@@ -162,6 +162,7 @@ pub fn soft_reboot() -> Result<()> {
         chdir("/")?;
         Ok(())
     })?;
+    utils::restore_init_env();
 
     info!("emulating soft_reboot!");
     clear_boot_stage_ids().context("failed to clear boot stage ids")?;
