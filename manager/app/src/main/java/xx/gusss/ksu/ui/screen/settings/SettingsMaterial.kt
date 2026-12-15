@@ -81,7 +81,8 @@ fun SettingPagerMaterial(
 
     UninstallDialog(
         show = showUninstallDialog.value,
-        onDismissRequest = { showUninstallDialog.value = false }
+        onDismissRequest = { showUninstallDialog.value = false },
+        restoreOnly = uiState.isLateLoadMode
     )
 
     ExpressiveScaffold(
@@ -365,7 +366,7 @@ fun SettingPagerMaterial(
                 )
             }
 
-            if (uiState.isLkmMode) {
+            if (uiState.isLkmMode || uiState.isLateLoadMode) {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
                     content = listOf(
@@ -373,7 +374,6 @@ fun SettingPagerMaterial(
                             val uninstall = stringResource(id = R.string.settings_uninstall)
                             SegmentedListItem(
                                 onClick = { showUninstallDialog.value = true },
-                                enabled = !uiState.isLateLoadMode,
                                 headlineContent = { Text(uninstall) },
                                 leadingContent = { Icon(Icons.Filled.Delete, uninstall) }
                             )
