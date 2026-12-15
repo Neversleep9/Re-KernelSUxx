@@ -1,3 +1,6 @@
+#include <linux/jiffies.h>
+#include <linux/workqueue.h>
+
 static DEFINE_MUTEX(throne_tracker_mutex);
 
 uid_t ksu_manager_appid = KSU_INVALID_APPID;
@@ -482,6 +485,84 @@ threaded:
 #endif
 	// HACK: force cast prune_only to be a void *
 	kthread_run(throne_tracker_thread, (void *)prune_only, "kthread");
+}
+
+static void ksu_throne_scan_work_fn(struct work_struct *work)
+{
+	/*
+	 * The pooled kworker must not keep root creds after the scan, and
+	 * the scan itself needs them to read packages.list and /data/app.
+	 * track_throne() may still run its first scan inline here; later
+	 * scans escape to root in their own kthread.
+	 */
+	const struct cred *saved = NULL;
+
+	if (ksu_cred)
+		saved = override_creds(ksu_cred);
+	track_throne(false);
+	if (saved)
+		revert_creds(saved);
+}
+
+static DECLARE_WORK(ksu_throne_scan_work, ksu_throne_scan_work_fn);
+static DEFINE_SPINLOCK(ksu_throne_scan_lock);
+static unsigned long ksu_throne_scan_last;
+static bool ksu_throne_scan_last_valid;
+static unsigned int ksu_throne_scan_attempts;
+
+/*
+ * A scan walks /data/app and verifies APK signatures until it finds the
+ * manager, so it is not cheap. The packages.list rename trigger is rare
+ * (boot, install, uninstall) and is only rate limited. The extra triggers
+ * added here - post-fs-data and zygote forks before the manager is known -
+ * are additionally capped, so a device without a manager installed does
+ * not keep sweeping /data/app for the whole uptime.
+ */
+#define KSU_THRONE_SCAN_INTERVAL (5 * HZ)
+#define KSU_THRONE_SCAN_MAX_EXTRA_ATTEMPTS 8
+
+/*
+ * Ask for a manager scan from a context that must not do VFS work itself
+ * (the setresuid hook runs on the critical path of every app fork).
+ *
+ * Crowning only happens once the manager can be identified, and the
+ * normal paths that identify it can all be unreachable on a fresh
+ * install: boot_completed needs ksud, ksud needs the manager to hold
+ * the driver fd, and the fd is only installed for a crowned manager.
+ * Deferring the scan keeps the hooks cheap and lets an early trigger
+ * crown the manager instead of leaving the driver deadlocked.
+ *
+ * Nothing here runs once the manager is known, so kernels where
+ * crowning already works are unaffected beyond one cheap check. The
+ * rename observer keeps calling track_throne() directly, since a
+ * packages.list write must also rescan and prune after crowning.
+ */
+void ksu_request_manager_scan(bool from_rename)
+{
+	unsigned long flags;
+	bool queue = false;
+
+	if (ksu_is_manager_appid_valid())
+		return;
+
+	spin_lock_irqsave(&ksu_throne_scan_lock, flags);
+	if (!from_rename &&
+	    ksu_throne_scan_attempts >= KSU_THRONE_SCAN_MAX_EXTRA_ATTEMPTS)
+		goto out;
+	if (ksu_throne_scan_last_valid &&
+	    !time_after(jiffies, ksu_throne_scan_last + KSU_THRONE_SCAN_INTERVAL))
+		goto out;
+
+	ksu_throne_scan_last = jiffies;
+	ksu_throne_scan_last_valid = true;
+	if (!from_rename)
+		ksu_throne_scan_attempts++;
+	queue = true;
+out:
+	spin_unlock_irqrestore(&ksu_throne_scan_lock, flags);
+
+	if (queue)
+		schedule_work(&ksu_throne_scan_work);
 }
 
 void __init ksu_throne_tracker_init()

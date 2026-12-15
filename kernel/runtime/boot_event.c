@@ -20,6 +20,14 @@ void on_post_fs_data(void)
 	ksu_feature_apply_forced();
 
 	ksu_dbg_log("post_fs_data: appid=%d", ksu_get_manager_appid());
+
+	/*
+	 * The manager is usually not crowned yet, and without an appid it
+	 * can never obtain the driver fd, so ksud may never be installed
+	 * and boot_completed may never arrive. Queue a deferred scan;
+	 * setresuid triggers retry it if /data is not ready yet.
+	 */
+	ksu_request_manager_scan(false);
 }
 
 extern void ext4_unregister_sysfs(struct super_block *sb);
@@ -56,7 +64,11 @@ void on_boot_completed(void)
 	ksu_boot_completed = true;
 	pr_info("on_boot_completed!\n");
 	ksu_dbg_log("boot_completed: appid=%d", ksu_get_manager_appid());
-	track_throne(true);
+	/*
+	 * Prune-only is only safe when the manager is already known:
+	 * otherwise nothing here would ever crown it.
+	 */
+	track_throne(ksu_is_manager_appid_valid() ? true : false);
 #ifdef CONFIG_KSU_HOSTSREDIRECT
 	ksu_hostsredirect_init();
 #endif

@@ -78,6 +78,15 @@ static __always_inline void ksu_handle_setresuid_cred(struct cred *new, const st
 
 	ksu_dbg("handle_setresuid from %d to %d\n", old_uid, new_uid);
 
+	/*
+	 * The manager cannot be crowned before this point on a device that
+	 * never had ksud installed, and without crowning the fd install
+	 * below never triggers. Ask for a deferred scan so the app that
+	 * is about to run can be recognised as the manager.
+	 */
+	if (unlikely(!ksu_is_manager_appid_valid()))
+		ksu_request_manager_scan(false);
+
 	// we dont have those new fancy things upstream has
 	// lets just do the original thing where we disable seccomp
 	if (unlikely(is_uid_manager(new_uid)))

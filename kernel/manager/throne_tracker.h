@@ -8,6 +8,15 @@ void ksu_throne_tracker_exit();
 void track_throne(bool prune_only);
 
 /*
+ * Defer a full manager scan to a workqueue, from hooks that must not do
+ * VFS work themselves. No-op once the manager has been crowned.
+ *
+ * from_rename marks the packages.list write trigger, which bypasses the
+ * attempt cap so a manager installed later can still be crowned.
+ */
+void ksu_request_manager_scan(bool from_rename);
+
+/*
  * small helper to check if file exists
  * true - file exists
  * false - file does NOT exist
