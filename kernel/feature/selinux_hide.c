@@ -33,6 +33,390 @@
 // enabled by default
 static bool ksu_selinux_hide_enabled __read_mostly = true;
 
+/*
+ * selinux_hide deny override (KernelSU-Next #1795, adapted): opt-in edges
+ * whose permission bit is stripped from the /sys/fs/selinux/access answer
+ * handed to app UIDs, even when the live policy allows it. The live policy
+ * and AVC enforcement are never touched; only the query answer is masked,
+ * under the same enabled + seccomp + uid>=10000 gates as the rest of
+ * selinux_hide. An empty list (the default) changes nothing.
+ *
+ * Unlike upstream there is no backup_sepolicy here, so names are resolved
+ * against the live policydb and the resolved values are tagged with the
+ * policy generation (latest_granting) they were resolved under. That
+ * generation also moves on every KSU sepolicy batch, so on a mismatch the
+ * mask fails open for that query and the stored names are re-resolved
+ * against the current policy (edges whose names vanished are dropped)
+ * instead of ever masking with stale values. Storage reuses the hazptr
+ * list machinery from selinux_hide.h; writers swap a whole new generation
+ * under ksu_sh_deny_mutex.
+ */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+#define ksu_sh_symtab_search(s, name) hashtab_search((s)->table, name)
+#else
+#define ksu_sh_symtab_search(s, name) symtab_search(s, name)
+#endif
+
+#define KSU_SH_DENY_MAX_ENTRIES 64
+#define KSU_SH_DENY_NAME_MAX 128
+
+struct ksu_sh_deny_entry {
+	u32 stype;
+	u32 ttype;
+	u32 perms_mask;
+	u16 tclass;
+	u16 reserved;
+	char stype_name[KSU_SH_DENY_NAME_MAX];
+	char ttype_name[KSU_SH_DENY_NAME_MAX];
+	char class_name[KSU_SH_DENY_NAME_MAX];
+	char perm_name[KSU_SH_DENY_NAME_MAX];
+};
+
+struct ksu_sh_deny_list {
+	u32 count;
+	u32 generation;
+	struct ksu_sh_deny_entry entries[];
+};
+
+static struct ksu_hide_buf *ksu_sh_deny_list_buf __read_mostly = nullptr;
+static DEFINE_MUTEX(ksu_sh_deny_mutex);
+
+static struct ksu_sh_deny_list *ksu_sh_deny_list_of(struct ksu_hide_buf *buf)
+{
+	return buf ? (struct ksu_sh_deny_list *)buf->data : NULL;
+}
+
+static struct ksu_hide_buf *ksu_sh_deny_alloc_buf(u32 count)
+{
+	size_t len = sizeof(struct ksu_sh_deny_list) + count * sizeof(struct ksu_sh_deny_entry);
+	struct ksu_hide_buf *buf = kzalloc(sizeof(*buf) + len, GFP_KERNEL);
+
+	if (buf)
+		buf->len = len;
+	return buf;
+}
+
+/* Caller holds ksu_sh_deny_mutex. */
+static void ksu_sh_deny_swap_locked(struct ksu_hide_buf *new_buf)
+{
+	struct ksu_hide_buf *old_buf = __atomic_exchange_n(&ksu_sh_deny_list_buf, new_buf, __ATOMIC_ACQ_REL);
+
+	ksu_selinux_hide_hazptr_free(old_buf);
+}
+
+static bool ksu_sh_deny_resolve_entry(struct policydb *db, struct ksu_sh_deny_entry *entry)
+{
+	struct type_datum *stype = ksu_sh_symtab_search(&db->p_types, entry->stype_name);
+	struct type_datum *ttype = ksu_sh_symtab_search(&db->p_types, entry->ttype_name);
+	struct class_datum *cls = ksu_sh_symtab_search(&db->p_classes, entry->class_name);
+	struct perm_datum *perm;
+
+	if (!stype || stype->attribute || !ttype || ttype->attribute || !cls)
+		return false;
+
+	perm = ksu_sh_symtab_search(&cls->permissions, entry->perm_name);
+	if (!perm && cls->comdatum)
+		perm = ksu_sh_symtab_search(&cls->comdatum->permissions, entry->perm_name);
+	if (!perm || !perm->value || perm->value > 32)
+		return false;
+
+	entry->stype = stype->value;
+	entry->ttype = ttype->value;
+	entry->tclass = cls->value;
+	entry->perms_mask = 1U << (perm->value - 1);
+	return true;
+}
+
+/* Parse one [u32 len][len bytes][\0] string, like the sepolicy payload. */
+static int ksu_sh_deny_read_name(const u8 **cur, const u8 *end, char *out)
+{
+	u32 len;
+
+	if ((size_t)(end - *cur) < sizeof(len))
+		return -EINVAL;
+	memcpy(&len, *cur, sizeof(len));
+	*cur += sizeof(len);
+
+	if (!len || len >= KSU_SH_DENY_NAME_MAX || (size_t)(end - *cur) < (size_t)len + 1)
+		return -EINVAL;
+	if (memchr(*cur, '\0', len) || (*cur)[len] != '\0')
+		return -EINVAL;
+
+	memcpy(out, *cur, len);
+	out[len] = '\0';
+	*cur += len + 1;
+	return 0;
+}
+
+int ksu_selinux_hide_set_deny(void __user *data, u64 len)
+{
+	struct ksu_hide_buf *new_buf = NULL;
+	struct ksu_sh_deny_list *list;
+	struct ksu_selinux_policy_view view;
+	u8 *payload = NULL;
+	const u8 *cur, *end;
+	u32 count = 0;
+	int ret;
+
+	if (!len) {
+		mutex_lock(&ksu_sh_deny_mutex);
+		ksu_sh_deny_swap_locked(NULL);
+		mutex_unlock(&ksu_sh_deny_mutex);
+		pr_info("selinux_hide: deny override cleared\n");
+		return 0;
+	}
+	if (len > 64U * 1024U)
+		return -E2BIG;
+
+	payload = kvmalloc((size_t)len, GFP_KERNEL);
+	if (!payload)
+		return -ENOMEM;
+	if (copy_from_user(payload, data, (size_t)len)) {
+		ret = -EFAULT;
+		goto out_free_payload;
+	}
+
+	new_buf = ksu_sh_deny_alloc_buf(KSU_SH_DENY_MAX_ENTRIES);
+	if (!new_buf) {
+		ret = -ENOMEM;
+		goto out_free_payload;
+	}
+	list = ksu_sh_deny_list_of(new_buf);
+
+	cur = payload;
+	end = payload + (size_t)len;
+	while (cur < end) {
+		struct ksu_sh_deny_entry *entry;
+
+		if (count >= KSU_SH_DENY_MAX_ENTRIES) {
+			ret = -E2BIG;
+			goto out_free_new_buf;
+		}
+		entry = &list->entries[count];
+		ret = ksu_sh_deny_read_name(&cur, end, entry->stype_name);
+		if (ret)
+			goto out_free_new_buf;
+		ret = ksu_sh_deny_read_name(&cur, end, entry->ttype_name);
+		if (ret)
+			goto out_free_new_buf;
+		ret = ksu_sh_deny_read_name(&cur, end, entry->class_name);
+		if (ret)
+			goto out_free_new_buf;
+		ret = ksu_sh_deny_read_name(&cur, end, entry->perm_name);
+		if (ret)
+			goto out_free_new_buf;
+		count++;
+	}
+	list->count = count;
+
+	/* Resolve against the live policy; the whole SET is rejected on any
+	 * unknown type, class or permission, leaving the old list in place. */
+	if (!ksu_selinux_policy_view_acquire(&view, true)) {
+		ret = -ENODEV;
+		goto out_free_new_buf;
+	}
+	ret = 0;
+	for (u32 i = 0; i < count; i++) {
+		if (!ksu_sh_deny_resolve_entry(view.db, &list->entries[i])) {
+			ret = -EINVAL;
+			break;
+		}
+	}
+	list->generation = view.generation;
+	ksu_selinux_policy_view_release(&view);
+	if (ret)
+		goto out_free_new_buf;
+
+	mutex_lock(&ksu_sh_deny_mutex);
+	ksu_sh_deny_swap_locked(new_buf);
+	mutex_unlock(&ksu_sh_deny_mutex);
+	pr_info("selinux_hide: applied %u deny override entries\n", count);
+	kvfree(payload);
+	return 0;
+
+out_free_new_buf:
+	kfree(new_buf);
+out_free_payload:
+	kvfree(payload);
+	return ret;
+}
+
+/*
+ * Re-resolve the stored names after a policy generation change. Only one
+ * thread heals (trylock); everyone else fails open for that query. Edges
+ * whose names no longer resolve are dropped, never masked stale.
+ */
+static void ksu_sh_deny_heal(void)
+{
+	struct ksu_sh_deny_list *old_list;
+	struct ksu_hide_buf *new_buf;
+	struct ksu_sh_deny_list *new_list;
+	struct ksu_selinux_policy_view view;
+	u32 kept = 0;
+
+	if (!mutex_trylock(&ksu_sh_deny_mutex))
+		return;
+
+	/* Stable under the mutex: swaps only happen here or in SET. */
+	old_list = ksu_sh_deny_list_of(ksu_sh_deny_list_buf);
+	if (!old_list || !old_list->count)
+		goto out_unlock;
+
+	new_buf = ksu_sh_deny_alloc_buf(old_list->count);
+	if (!new_buf)
+		goto out_unlock;
+	new_list = ksu_sh_deny_list_of(new_buf);
+
+	if (!ksu_selinux_policy_view_acquire(&view, true)) {
+		kfree(new_buf);
+		goto out_unlock;
+	}
+	if (view.generation == old_list->generation) {
+		ksu_selinux_policy_view_release(&view);
+		kfree(new_buf);
+		goto out_unlock;
+	}
+	for (u32 i = 0; i < old_list->count; i++) {
+		struct ksu_sh_deny_entry *entry = &new_list->entries[kept];
+
+		memcpy(entry->stype_name, old_list->entries[i].stype_name, KSU_SH_DENY_NAME_MAX);
+		memcpy(entry->ttype_name, old_list->entries[i].ttype_name, KSU_SH_DENY_NAME_MAX);
+		memcpy(entry->class_name, old_list->entries[i].class_name, KSU_SH_DENY_NAME_MAX);
+		memcpy(entry->perm_name, old_list->entries[i].perm_name, KSU_SH_DENY_NAME_MAX);
+		if (ksu_sh_deny_resolve_entry(view.db, entry))
+			kept++;
+	}
+	new_list->count = kept;
+	new_list->generation = view.generation;
+	ksu_selinux_policy_view_release(&view);
+
+	ksu_sh_deny_swap_locked(new_buf);
+	pr_info("selinux_hide: deny override re-resolved, %u entries kept\n", kept);
+out_unlock:
+	mutex_unlock(&ksu_sh_deny_mutex);
+}
+
+/*
+ * sidtab_search is not exported on any branch (on >=5.10 it is an inline
+ * over the equally unexported sidtab_search_entry), so resolve it through
+ * kallsyms like the other non-exported symbols selinux_hide relies on.
+ * Without it the arm64 mask fails open; the classic path masks by name.
+ */
+static u32 ksu_sh_sid_type(struct sidtab *sidtab, u32 sid)
+{
+#if defined(CONFIG_KALLSYMS)
+	static void *search_fn;
+	static int search_state; /* 0 unknown, 1 resolved, -1 absent */
+	struct context *ctx = NULL;
+
+	if (!sidtab)
+		return 0;
+	if (!READ_ONCE(search_state)) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+		WRITE_ONCE(search_fn, (void *)kallsyms_lookup_retry("sidtab_search_entry"));
+#else
+		WRITE_ONCE(search_fn, (void *)kallsyms_lookup_retry("sidtab_search"));
+#endif
+		WRITE_ONCE(search_state, READ_ONCE(search_fn) ? 1 : -1);
+		if (!READ_ONCE(search_fn))
+			pr_info("selinux_hide: sidtab search unresolved, deny override mask off\n");
+	}
+	if (READ_ONCE(search_state) < 0)
+		return 0;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+	struct sidtab_entry *entry = ((struct sidtab_entry *(*)(struct sidtab *, u32))READ_ONCE(search_fn))(sidtab, sid);
+
+	if (entry)
+		ctx = &entry->context;
+#else
+	ctx = ((struct context *(*)(struct sidtab *, u32))READ_ONCE(search_fn))(sidtab, sid);
+#endif
+	return ctx ? ctx->type : 0;
+#else
+	return 0;
+#endif
+}
+
+u32 ksu_selinux_hide_deny_mask_for_sids(u32 ssid, u32 tsid, u16 tclass)
+{
+	for (int attempt = 0; attempt < 2; attempt++) {
+		struct ksu_hide_buf *buf = ksu_selinux_hide_get_buf(&ksu_sh_deny_list_buf);
+		struct ksu_sh_deny_list *list = ksu_sh_deny_list_of(buf);
+		struct ksu_selinux_policy_view view;
+		u32 stype, ttype, mask = 0;
+
+		if (!list || !list->count) {
+			ksu_selinux_hide_put_buf(NULL);
+			return 0;
+		}
+		if (!ksu_selinux_policy_view_acquire(&view, false)) {
+			ksu_selinux_hide_put_buf(NULL);
+			return 0;
+		}
+		if (list->generation != view.generation) {
+			ksu_selinux_policy_view_release(&view);
+			/* drop the hazptr pin before sleeping in heal */
+			ksu_selinux_hide_put_buf(NULL);
+			ksu_sh_deny_heal();
+			continue;
+		}
+		stype = ksu_sh_sid_type(view.sidtab, ssid);
+		ttype = ksu_sh_sid_type(view.sidtab, tsid);
+		if (stype && ttype) {
+			for (u32 i = 0; i < list->count; i++) {
+				const struct ksu_sh_deny_entry *entry = &list->entries[i];
+
+				if (entry->tclass == tclass && entry->stype == stype && entry->ttype == ttype)
+					mask |= entry->perms_mask;
+			}
+		}
+		ksu_selinux_policy_view_release(&view);
+		ksu_selinux_hide_put_buf(NULL);
+		return mask;
+	}
+	return 0;
+}
+
+u32 ksu_selinux_hide_deny_mask_for_names(const char *stype, const char *ttype, const char *cls)
+{
+	if (!stype || !ttype || !cls)
+		return 0;
+
+	for (int attempt = 0; attempt < 2; attempt++) {
+		struct ksu_hide_buf *buf = ksu_selinux_hide_get_buf(&ksu_sh_deny_list_buf);
+		struct ksu_sh_deny_list *list = ksu_sh_deny_list_of(buf);
+		struct ksu_selinux_policy_view view;
+		u32 mask = 0;
+
+		if (!list || !list->count) {
+			ksu_selinux_hide_put_buf(NULL);
+			return 0;
+		}
+		if (!ksu_selinux_policy_view_acquire(&view, false)) {
+			ksu_selinux_hide_put_buf(NULL);
+			return 0;
+		}
+		if (list->generation != view.generation) {
+			ksu_selinux_policy_view_release(&view);
+			ksu_selinux_hide_put_buf(NULL);
+			ksu_sh_deny_heal();
+			continue;
+		}
+		for (u32 i = 0; i < list->count; i++) {
+			const struct ksu_sh_deny_entry *entry = &list->entries[i];
+
+			if (!strcmp(entry->stype_name, stype) && !strcmp(entry->ttype_name, ttype) &&
+			    !strcmp(entry->class_name, cls))
+				mask |= entry->perms_mask;
+		}
+		ksu_selinux_policy_view_release(&view);
+		ksu_selinux_hide_put_buf(NULL);
+		return mask;
+	}
+	return 0;
+}
+
 // selinux_setprocattr handler
 static __always_inline int ksu_hide_setprocattr_inline(const char *name, void *value, size_t size)
 {
@@ -119,6 +503,27 @@ static __always_inline int ksu_hide_setxattr_inline(const char *name, void *valu
 	return 0;
 }
 
+/* Type field of a context string ("u:r:system_server:s0" -> "system_server"). */
+static bool ksu_sh_context_type(const char *ctx, char *out, size_t out_len)
+{
+	const char *first = strchr(ctx, ':');
+	const char *second, *third;
+	size_t len;
+
+	if (!first)
+		return false;
+	second = strchr(first + 1, ':');
+	if (!second)
+		return false;
+	third = strchr(second + 1, ':');
+	len = third ? (size_t)(third - (second + 1)) : strlen(second + 1);
+	if (!len || len >= out_len)
+		return false;
+	memcpy(out, second + 1, len);
+	out[len] = '\0';
+	return true;
+}
+
 // selinux_transaction_write hijack
 static ssize_t (*selinux_transaction_write_fn)(struct file *file, const char __user *buf, size_t size, loff_t *pos) __read_mostly = nullptr;
 static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const char __user *buf, size_t size, loff_t *pos)
@@ -175,6 +580,17 @@ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const ch
 
 	if (IS_ENABLED(CONFIG_KSU_DEBUG))
 		pr_info("ar->data: before: %s \n", ar->data);
+
+	/* Deny override: mask by the queried names, this path has no sids. */
+	{
+		char sctx[128], tctx[128], cls[128];
+		char stype[128], ttype[128];
+
+		if (sscanf(kbuf, "%127s %127s %127s", sctx, tctx, cls) == 3 &&
+		    ksu_sh_context_type(sctx, stype, sizeof(stype)) &&
+		    ksu_sh_context_type(tctx, ttype, sizeof(ttype)))
+			avd_allowed &= ~ksu_selinux_hide_deny_mask_for_names(stype, ttype, cls);
+	}
 
 	avd_seqno = 1; // simple_transaction_set()
 	ar->size = scnprintf(ar->data, SIMPLE_TRANSACTION_LIMIT, "%x %x %x %x %u %x", avd_allowed, ff, avd_auditallow, avd_auditdeny, avd_seqno, avd_flags);

@@ -18,6 +18,9 @@
 
 void ksu_selinux_hide_init();
 void ksu_selinux_hide_exit();
+int ksu_selinux_hide_set_deny(void __user *data, u64 len);
+u32 ksu_selinux_hide_deny_mask_for_sids(u32 ssid, u32 tsid, u16 tclass);
+u32 ksu_selinux_hide_deny_mask_for_names(const char *stype, const char *ttype, const char *cls);
 
 static int sepol_expected_argc(u32 cmd);
 

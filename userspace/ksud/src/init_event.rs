@@ -111,6 +111,12 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("init features failed: {e}");
     }
 
+    // re-apply the persisted selinux_hide deny override list; malformed
+    // entries are skipped inside, this must never break boot
+    if let Err(e) = crate::selinux_hide::apply() {
+        warn!("apply selinux_hide deny override failed: {e:#}");
+    }
+
     // execute metamodule post-fs-data script first (priority)
     if let Err(e) = metamodule::exec_stage_script("post-fs-data", wait) {
         warn!("exec metamodule post-fs-data script failed: {e}");

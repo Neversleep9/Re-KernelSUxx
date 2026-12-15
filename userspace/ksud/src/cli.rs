@@ -117,6 +117,12 @@ enum Commands {
         command: Feature,
     },
 
+    /// Manage the selinux_hide deny override list
+    SelinuxHide {
+        #[command(subcommand)]
+        command: SelinuxHide,
+    },
+
     /// Patch boot or init_boot images to apply KernelSU
     BootPatch(BootPatchArgs),
 
@@ -484,6 +490,43 @@ enum Feature {
 }
 
 #[derive(clap::Subcommand, Debug)]
+#[allow(clippy::enum_variant_names)] // CLI surface is deny-{add,remove,list,clear,apply}
+enum SelinuxHide {
+    /// Add an edge to the deny override list and apply it
+    DenyAdd {
+        /// source type, e.g. system_server
+        stype: String,
+        /// target type, e.g. system_server
+        ttype: String,
+        /// object class, e.g. process
+        class: String,
+        /// permission, e.g. execmem
+        perm: String,
+    },
+
+    /// Remove an edge from the deny override list and apply it
+    DenyRemove {
+        /// source type
+        stype: String,
+        /// target type
+        ttype: String,
+        /// object class
+        class: String,
+        /// permission
+        perm: String,
+    },
+
+    /// Print the deny override list
+    DenyList,
+
+    /// Clear the deny override list and apply it
+    DenyClear,
+
+    /// Send the stored deny override list to the kernel
+    DenyApply,
+}
+
+#[derive(clap::Subcommand, Debug)]
 enum Kernel {
     /// Nuke ext4 sysfs
     NukeExt4Sysfs {
@@ -739,6 +782,24 @@ pub fn run() -> Result<()> {
             Feature::Check { id } => crate::feature::check_feature(&id),
             Feature::Load => crate::feature::load_config_and_apply(),
             Feature::Save => crate::feature::save_config(),
+        },
+
+        Commands::SelinuxHide { command } => match command {
+            SelinuxHide::DenyAdd {
+                stype,
+                ttype,
+                class,
+                perm,
+            } => crate::selinux_hide::deny_add(&stype, &ttype, &class, &perm),
+            SelinuxHide::DenyRemove {
+                stype,
+                ttype,
+                class,
+                perm,
+            } => crate::selinux_hide::deny_remove(&stype, &ttype, &class, &perm),
+            SelinuxHide::DenyList => crate::selinux_hide::deny_list(),
+            SelinuxHide::DenyClear => crate::selinux_hide::deny_clear(),
+            SelinuxHide::DenyApply => crate::selinux_hide::deny_apply(),
         },
 
         Commands::Debug { command } => match command {

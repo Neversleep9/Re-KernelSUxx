@@ -49,6 +49,28 @@ void apply_kernelsu_rules();
 
 int handle_sepolicy(void __user *user_data, u64 data_len);
 
+struct policydb;
+struct sidtab;
+
+/*
+ * A snapshot of the live policy for selinux_hide deny overrides. Acquire
+ * pins the policy against reload (RCU on >=5.10, policy_rwlock below;
+ * policy_mutex for a write view on >=5.10) until release. sidtab may be
+ * NULL when it cannot be located; generation is latest_granting, which
+ * changes on every policy reload and every KSU sepolicy batch, so resolved
+ * type/class/perm values are only valid for the captured generation.
+ */
+struct ksu_selinux_policy_view {
+	struct policydb *db;
+	struct sidtab *sidtab;
+	u32 generation;
+	bool write;
+	void *lock;
+};
+
+bool ksu_selinux_policy_view_acquire(struct ksu_selinux_policy_view *view, bool write);
+void ksu_selinux_policy_view_release(struct ksu_selinux_policy_view *view);
+
 void setup_ksu_cred();
 
 void escape_to_root_for_adb_root();

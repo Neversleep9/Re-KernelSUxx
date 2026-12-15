@@ -87,6 +87,107 @@ static noinline u32 ksym_get_latest_granting_inc(void)
 
 #endif // < 5.10
 
+/* Live-policy snapshot for selinux_hide deny overrides, see selinux.h. */
+bool ksu_selinux_policy_view_acquire(struct ksu_selinux_policy_view *view, bool write)
+{
+	view->db = NULL;
+	view->sidtab = NULL;
+	view->generation = 0;
+	view->write = write;
+	view->lock = NULL;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+	struct selinux_policy *pol;
+
+	if (write) {
+		mutex_lock(&selinux_state.policy_mutex);
+		pol = rcu_dereference_protected(selinux_state.policy,
+						lockdep_is_held(&selinux_state.policy_mutex));
+		if (!pol) {
+			mutex_unlock(&selinux_state.policy_mutex);
+			return false;
+		}
+	} else {
+		rcu_read_lock();
+		pol = rcu_dereference(selinux_state.policy);
+		if (!pol) {
+			rcu_read_unlock();
+			return false;
+		}
+	}
+	view->db = &pol->policydb;
+	view->sidtab = pol->sidtab;
+	view->generation = pol->latest_granting;
+	return true;
+#elif defined(KSU_COMPAT_USE_SELINUX_STATE)
+	struct selinux_ss *ss = selinux_state.ss;
+
+	if (!ss)
+		return false;
+	if (write)
+		write_lock(&ss->policy_rwlock);
+	else
+		read_lock(&ss->policy_rwlock);
+	view->db = &ss->policydb;
+	view->sidtab = ss->sidtab;
+	view->generation = ss->latest_granting;
+	view->lock = &ss->policy_rwlock;
+	return true;
+#else
+	/* sidtab and latest_granting are static in services.c here. */
+	static struct sidtab *sidtab_ptr;
+	static u32 *granting_ptr;
+	static bool resolved;
+
+	if (!resolved) {
+		resolved = true;
+#ifdef CONFIG_KALLSYMS_ALL
+		sidtab_ptr = (struct sidtab *)kallsyms_lookup_name("sidtab");
+		granting_ptr = (u32 *)kallsyms_lookup_name("latest_granting");
+#endif
+		if (!granting_ptr) {
+			extern u32 latest_granting __weak;
+			if (&latest_granting)
+				granting_ptr = &latest_granting;
+		}
+	}
+	if (!granting_ptr)
+		return false;
+
+	rwlock_t *lock = get_policy_rwlock();
+	if (!lock)
+		return false;
+	if (write)
+		write_lock(lock);
+	else
+		read_lock(lock);
+	view->db = get_policydb();
+	view->sidtab = sidtab_ptr;
+	view->generation = *granting_ptr;
+	view->lock = lock;
+	return true;
+#endif
+}
+
+void ksu_selinux_policy_view_release(struct ksu_selinux_policy_view *view)
+{
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+	if (view->write)
+		mutex_unlock(&selinux_state.policy_mutex);
+	else
+		rcu_read_unlock();
+#else
+	rwlock_t *lock = view->lock;
+
+	if (!lock)
+		return;
+	if (view->write)
+		write_unlock(lock);
+	else
+		read_unlock(lock);
+#endif
+}
+
 static int apply_kernelsu_rules_fn(void *ptr)
 {
 	struct policydb *db = (struct policydb *)ptr;

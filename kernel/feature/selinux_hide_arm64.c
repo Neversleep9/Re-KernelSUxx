@@ -167,7 +167,7 @@ static void sh_simple_transaction_set(struct file *file, size_t n)
 }
 #endif // 0
 
-static inline void sh_swap_seqno(struct av_decision *avd)
+static inline void sh_swap_seqno(struct av_decision *avd, u32 ssid, u32 tsid, u16 tclass)
 {
 	if (unlikely(!ksu_selinux_hide_enabled))
 		return;
@@ -177,6 +177,8 @@ static inline void sh_swap_seqno(struct av_decision *avd)
 		return;
 	if (!avd)
 		return;
+	/* Deny override: strip opted-in edges from the app answer only. */
+	avd->allowed &= ~ksu_selinux_hide_deny_mask_for_sids(ssid, tsid, tclass);
 	avd->seqno = 1;
 }
 
@@ -184,13 +186,13 @@ static inline void sh_swap_seqno(struct av_decision *avd)
 static void sh_security_compute_av_user(struct selinux_state *state, u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd)
 {
 	security_compute_av_user(state, ssid, tsid, tclass, avd);
-	sh_swap_seqno(avd);
+	sh_swap_seqno(avd, ssid, tsid, tclass);
 }
 #else
 static void sh_security_compute_av_user(u32 ssid, u32 tsid, u16 tclass, struct av_decision *avd)
 {
 	security_compute_av_user(ssid, tsid, tclass, avd);
-	sh_swap_seqno(avd);
+	sh_swap_seqno(avd, ssid, tsid, tclass);
 }
 #endif
 

@@ -23,6 +23,8 @@
 #include "avc_ss.h"
 #include "objsec.h"
 #include "ss/services.h"
+#include "ss/sidtab.h"
+#include "ss/context.h"
 #include "ss/symtab.h"
 #include "xfrm.h"
 #ifndef KSU_COMPAT_USE_SELINUX_STATE

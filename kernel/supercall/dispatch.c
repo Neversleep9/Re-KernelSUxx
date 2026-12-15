@@ -780,6 +780,16 @@ static int do_disable_ksu(void __user *arg)
 	return 0;
 }
 
+static int do_set_selinux_hide_deny(void __user *arg)
+{
+	struct ksu_set_selinux_hide_deny_cmd cmd;
+
+	if (copy_from_user(&cmd, arg, sizeof(cmd)))
+		return -EFAULT;
+
+	return ksu_selinux_hide_set_deny((void __user *)(uintptr_t)cmd.data, cmd.data_len);
+}
+
 /*
  * Resolve symbols of the running kernel image, exported or not, matching
  * them like ksuinit's /proc/kallsyms walk. Userspace uses this to bind a
@@ -891,6 +901,7 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, .name = "GET_UID_POLICY_SNAPSHOT", .handler = ksu_uid_policy_get_snapshot, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD, .name = "GET_UID_POLICY_EVENT_FD", .handler = ksu_uid_policy_get_event_fd, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_DISABLE_KSU, .name = "DISABLE_KSU", .handler = do_disable_ksu, .perm_check = only_root },
+	{ .cmd = KSU_IOCTL_SET_SELINUX_HIDE_DENY, .name = "SET_SELINUX_HIDE_DENY", .handler = do_set_selinux_hide_deny, .perm_check = require_load_policy_perm },
 	{ .cmd = 0, .name = NULL, .handler = NULL, .perm_check = NULL } // Sentinel
 };
 
