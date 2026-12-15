@@ -20,6 +20,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.component.KsuIsValid
@@ -245,7 +246,8 @@ fun SettingPagerMiuix(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                enabled = true,
+                                // Shells out to ksud; unavailable in limited mode.
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isBootHideEnabled,
                                 onCheckedChange = actions.onSetBootHideEnabled
                             )
@@ -261,7 +263,7 @@ fun SettingPagerMiuix(
                                         tint = colorScheme.onBackground
                                     )
                                 },
-                                enabled = true,
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isUtsViewEnabled,
                                 onCheckedChange = actions.onSetUtsViewEnabled
                             )
@@ -318,6 +320,7 @@ fun SettingPagerMiuix(
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_umount_modules_default),
                                 summary = stringResource(id = R.string.settings_umount_modules_default_summary),
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isDefaultUmountModules,
                                 onCheckedChange = actions.onSetDefaultUmountModules
                             )

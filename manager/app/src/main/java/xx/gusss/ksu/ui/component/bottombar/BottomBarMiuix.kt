@@ -53,13 +53,18 @@ fun BottomBarMiuix(
     modifier: Modifier,
 ) {
     val fullFeatured = Natives.isFullFeatured()
-    if (!fullFeatured) return
 
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
 
-    val items = BottomBarDestination.entries.map { destination ->
+    // Limited mode only exposes Home (page 0) and Settings (page 1 there).
+    val destinations = if (fullFeatured) {
+        BottomBarDestination.entries
+    } else {
+        listOf(BottomBarDestination.Home, BottomBarDestination.Setting)
+    }
+    val items = destinations.map { destination ->
         NavigationItem(
             label = stringResource(destination.label),
             icon = destination.icon,
@@ -74,7 +79,7 @@ fun BottomBarMiuix(
                 GlassNavigationItem(
                     icon = item.icon,
                     label = item.label,
-                    badge = rememberNavigationBadge(index, navigationBadge),
+                    badge = rememberNavigationBadge(destinations[index].ordinal, navigationBadge),
                 )
             },
             selectedIndex = mainState.selectedPage,
@@ -104,7 +109,7 @@ fun BottomBarMiuix(
                 ) {
                     // Icon and label take LocalContentColor so the FloatingBottomBar backdrop copy
                     // can recolor them to the accent tone inside the indicator pill.
-                    val badge = navigationBadgeFor(index, navigationBadge, floating = true)
+                    val badge = navigationBadgeFor(destinations[index].ordinal, navigationBadge, floating = true)
                     val icon: @Composable () -> Unit = {
                         Icon(
                             imageVector = item.icon,

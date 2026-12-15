@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -162,7 +160,24 @@ fun HomePagerMaterial(
                     onClick = actions.onInstallClick,
                 )
             }
-            if (state.showRootWarning) {
+            // Limited-mode summary with the concrete UAPI numbers. It replaces
+            // the plain root warning, which would only repeat its root line; the
+            // requires-new-kernel/manager cards stay for their install action.
+            val showLimitedMode = state.ksuVersion != null &&
+                !(state.isManager && state.kernelUAPIVersion == Natives.managerUAPIVersion && state.isRootAvailable)
+            if (showLimitedMode) {
+                WarningCard(
+                    stringResource(
+                        id = R.string.home_limited_mode,
+                        stringResource(if (state.isManager) R.string.home_limited_yes else R.string.home_limited_no),
+                        stringResource(if (state.isRootAvailable) R.string.home_limited_yes else R.string.home_limited_no),
+                        // Null only when not the manager, which the card condition excludes.
+                        state.kernelUAPIVersion ?: 0,
+                        Natives.managerUAPIVersion
+                    )
+                )
+            }
+            if (state.showRootWarning && !showLimitedMode) {
                 WarningCard(stringResource(id = R.string.grant_root_failed))
             }
             StatusCard(
@@ -173,8 +188,7 @@ fun HomePagerMaterial(
             SupportLinks(onOpenUrl = actions.onOpenUrl)
             Spacer(
                 Modifier.height(
-                    bottomInnerPadding + if (!Natives.isFullFeatured())
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
+                    bottomInnerPadding
                 )
             )
         }

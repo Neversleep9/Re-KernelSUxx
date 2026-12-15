@@ -51,6 +51,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.component.KsuIsValid
@@ -271,7 +272,8 @@ fun SettingPagerMaterial(
                                 icon = Icons.Filled.PhonelinkLock,
                                 title = stringResource(id = R.string.settings_boot_hide),
                                 summary = stringResource(id = R.string.settings_boot_hide_summary),
-                                enabled = true,
+                                // Shells out to ksud; unavailable in limited mode.
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isBootHideEnabled,
                                 onCheckedChange = actions.onSetBootHideEnabled
                             )
@@ -281,7 +283,7 @@ fun SettingPagerMaterial(
                                 icon = Icons.Filled.Terminal,
                                 title = stringResource(id = R.string.settings_uts_view),
                                 summary = stringResource(id = R.string.settings_uts_view_summary),
-                                enabled = true,
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isUtsViewEnabled,
                                 onCheckedChange = actions.onSetUtsViewEnabled
                             )
@@ -339,6 +341,7 @@ fun SettingPagerMaterial(
                                 icon = Icons.AutoMirrored.Filled.Rule,
                                 title = stringResource(id = R.string.settings_umount_modules_default),
                                 summary = stringResource(id = R.string.settings_umount_modules_default_summary),
+                                enabled = Natives.isFullFeatured(),
                                 checked = uiState.isDefaultUmountModules,
                                 onCheckedChange = actions.onSetDefaultUmountModules
                             )

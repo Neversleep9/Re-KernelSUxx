@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.data.repository.SettingsRepositoryImpl
 import xx.gusss.ksu.ui.LocalMainPagerState
@@ -124,12 +125,18 @@ internal fun NavigationRailMiuix(
                 GlassSearchHost(content)
             }
         }
+        // Limited mode only exposes Home (page 0) and Settings (page 1 there).
+        val destinations = if (Natives.isFullFeatured()) {
+            BottomBarDestination.entries
+        } else {
+            listOf(BottomBarDestination.Home, BottomBarDestination.Setting)
+        }
         GlassNavigationRail(
-            items = BottomBarDestination.entries.mapIndexed { index, destination ->
+            items = destinations.map { destination ->
                 GlassNavigationItem(
                     icon = destination.icon,
                     label = stringResource(destination.label),
-                    badge = rememberNavigationBadge(index, navigationBadge),
+                    badge = rememberNavigationBadge(destination.ordinal, navigationBadge),
                 )
             },
             selectedIndex = mainState.selectedPage,
