@@ -374,6 +374,65 @@ pub fn switch_cgroups() {
     }
 }
 
+/// Move the current process into the cgroup v2 group that tracks session processes.
+///
+/// Everything a tracked script starts (and whatever those processes fork, `setsid` or
+/// daemonize into) stays in this group, so a soft reboot can stop the whole previous
+/// session. Covers scripts run through `exec_script_with`; services started by init
+/// are not tracked. Falls back to the top group when the session group is unavailable.
+/// Only async-signal-safe calls: this runs between fork and exec.
+pub fn switch_session_cgroups() {
+    let pid = std::process::id();
+    switch_cgroup("/acct", pid);
+    switch_cgroup("/dev/cg2_bpf", pid);
+    if Path::new(defs::SESSION_CGROUP)
+        .join("cgroup.procs")
+        .exists()
+    {
+        switch_cgroup(defs::SESSION_CGROUP, pid);
+    } else {
+        switch_cgroup("/sys/fs/cgroup", pid);
+    }
+
+    if getprop("ro.config.per_app_memcg")
+        .as_ref()
+        .is_none_or(|prop| prop != "false")
+    {
+        switch_cgroup("/dev/memcg/apps", pid);
+    }
+}
+
+/// Create the session cgroup if the cgroup v2 hierarchy is mounted.
+///
+/// Runs in the parent before every tracked script, so failures are reported here,
+/// once, instead of silently in the forked child: a group that cannot be created or
+/// written to would otherwise look empty at soft reboot and skip the cleanup.
+pub fn ensure_session_cgroup() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static WARNED: AtomicBool = AtomicBool::new(false);
+
+    if !Path::new("/sys/fs/cgroup/cgroup.procs").exists() {
+        return;
+    }
+    let procs = Path::new(defs::SESSION_CGROUP).join("cgroup.procs");
+    if procs.exists() {
+        return;
+    }
+    let result = std::fs::create_dir(defs::SESSION_CGROUP).and_then(|()| {
+        // Probe writability without moving this process into the group.
+        OpenOptions::new().append(true).open(&procs).map(|_| ())
+    });
+    if let Err(e) = result
+        && e.kind() != AlreadyExists
+        && !WARNED.swap(true, Ordering::Relaxed)
+    {
+        log::warn!(
+            "session group unavailable ({e}), previous session processes will not be tracked"
+        );
+    }
+}
+
 pub fn umask(mask: u32) {
     process::umask(rustix::fs::Mode::from_raw_mode(mask));
 }
