@@ -80,6 +80,9 @@
     <string name="reboot">Mulai ulang</string>
     <string name="settings">Setelan</string>
     <string name="reboot_soft">Mulai ulang lunak</string>
+    <string name="reboot_full">Mulai ulang penuh</string>
+    <string name="reboot_later">Mulai ulang nanti</string>
+    <string name="reboot_options">Opsi mulai ulang</string>
     <string name="reboot_userspace">Mulai ulang ruang pengguna</string>
     <string name="reboot_recovery">Mulai ulang ke Recovery</string>
     <string name="reboot_bootloader">Mulai ulang ke Bootloader</string>
@@ -99,6 +102,7 @@
     <string name="home_jailbreak">Jailbreak</string>
     <string name="jailbreak_timeout">Proses jailbreak mungkin gagal, harap periksa log</string>
     <string name="jailbreak_reboot_warning">Anda sedang berada dalam mode jailbreak. Memulai ulang normal akan menghilangkan akses root, dan Anda harus melakukan jailbreak lagi setelah perangkat menyala. Tetap ingin mulai ulang?</string>
+    <string name="jailbreak_module_reboot_warning">Ada modul yang menyarankan mulai ulang penuh. Dalam mode jailbreak, mulai ulang penuh akan menghilangkan akses root sampai Anda melakukan jailbreak lagi. Mulai ulang lunak mempertahankan akses root.</string>
     <string name="safe_mode_module_disabled">Pemasangan modul dinonaktifkan pada mode aman</string>
     <string name="reboot_to_apply">Mulai ulang untuk menerapkan</string>
     <string name="module_magisk_conflict">Modul tidak tersedia karena konflik dengan Magisk!</string>
