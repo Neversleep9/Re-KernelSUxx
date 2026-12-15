@@ -72,7 +72,9 @@ class KsuService : RootService() {
                         Bundle(1).apply { putBoolean(HYPEROS_PACKAGE, true) }
                     } else null
                 }
-                app.uid != WEBVIEW_ZYGOTE_UID && (hasCode || hyperOs)
+                // Code-less packages are included on every ROM: the Manager
+                // decides HyperOS marking and WebUI visibility itself.
+                app.uid != WEBVIEW_ZYGOTE_UID
             }
         }
         return packages

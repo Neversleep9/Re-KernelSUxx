@@ -22,7 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import xx.gusss.ksu.R
-import xx.gusss.ksu.data.model.AppInfo
+import xx.gusss.ksu.data.model.InstalledPackage
 import xx.gusss.ksu.data.repository.ModuleRepositoryImpl
 import xx.gusss.ksu.ui.util.AppIconCache
 import xx.gusss.ksu.ui.util.createRootShell
@@ -41,8 +41,8 @@ private fun loadDownloadJs(context: Context): String {
     return context.assets.open("webview/download.js").bufferedReader(Charsets.UTF_8).use { it.readText() }
 }
 
-internal fun webUIApps(): List<AppInfo> = runBlocking {
-    SuperUserViewModel.loadApps(useCache = true).getOrNull()?.first.orEmpty()
+internal fun webUIPackages(): List<InstalledPackage> = runBlocking {
+    SuperUserViewModel.loadApps(useCache = true).getOrNull()?.webUIPackages.orEmpty()
 }
 
 fun Activity.setTaskDescription(label: String) {
@@ -127,9 +127,9 @@ internal suspend fun prepareWebView(
                     if (url.scheme.equals(KSU_SCHEME, ignoreCase = true) && url.host.equals(ICON_HOST, ignoreCase = true)) {
                         val packageName = url.path?.substring(1)
                         if (!packageName.isNullOrEmpty()) {
-                            val appInfo = webUIApps()
+                            val appInfo = webUIPackages()
                                 .find { it.packageName == packageName }
-                                ?.packageInfo?.applicationInfo
+                                ?.applicationInfo
                             if (appInfo != null) {
                                 val icon = AppIconCache.loadIconSync(activity, appInfo.withMainUserUid(activity), 512)
                                 val stream = ByteArrayOutputStream()

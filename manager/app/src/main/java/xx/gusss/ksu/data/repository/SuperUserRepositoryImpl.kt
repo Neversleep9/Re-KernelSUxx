@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -18,6 +19,8 @@ import kotlinx.coroutines.withContext
 import xx.gusss.ksu.IKsuInterface
 import xx.gusss.ksu.Natives
 import xx.gusss.ksu.data.model.AppInfo
+import xx.gusss.ksu.data.model.AppList
+import xx.gusss.ksu.data.model.InstalledPackage
 import xx.gusss.ksu.data.model.WEBVIEW_ZYGOTE_PROFILE_KEY
 import xx.gusss.ksu.data.model.WEBVIEW_ZYGOTE_UID
 import xx.gusss.ksu.ksuApp
@@ -32,7 +35,7 @@ class SuperUserRepositoryImpl : SuperUserRepository {
         private val hyperOsAppList = HyperOsAppList()
     }
 
-    override suspend fun getAppList(): Result<Pair<List<AppInfo>, List<Int>>> = withContext(Dispatchers.IO) {
+    override suspend fun getAppList(): Result<AppList> = withContext(Dispatchers.IO) {
         runCatching {
             if (!KsuCli.SHELL.isRoot) {
                 return@withContext Result.failure(
@@ -69,7 +72,7 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                     iface.userIds
                 }
 
-                val packages = hyperOsAppList.load { readMetadata ->
+                val loaded = hyperOsAppList.load { readMetadata ->
                     try {
                         iface.getPackagesForAppList(readMetadata).list
                     } catch (_: Exception) {
@@ -78,15 +81,28 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                     }
                 }
 
-                val newApps = packages.map {
-                    val appInfo = it.applicationInfo!!
-                    val profile = Natives.getAppProfile(it.packageName, appInfo.uid)
-                    AppInfo(
-                        label = appInfo.loadLabel(pm).toString(),
-                        packageInfo = it,
-                        profile = profile,
-                    )
-                }.toMutableList()
+                val webUIPackages = mutableListOf<InstalledPackage>()
+                val suApps = mutableListOf<AppInfo>()
+                for (pkg in loaded.packages) {
+                    val app = pkg.applicationInfo ?: continue
+                    val hasCode = (app.flags and ApplicationInfo.FLAG_HAS_CODE) != 0
+                    // isResourceOverlay is API 26; minSdk is 25.
+                    val isOverlay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            app.isResourceOverlay
+                    val installed = InstalledPackage(pkg, app, pm)
+                    if (hasCode || !isOverlay) {
+                        webUIPackages += installed
+                    }
+                    // SuperUser list keeps coded apps plus HyperOS-marked code-less
+                    // packages, exactly as before this split.
+                    if (hasCode || loaded.isHyperOsMarked(pkg)) {
+                        suApps += AppInfo(
+                            label = installed.label,
+                            packageInfo = pkg,
+                            profile = Natives.getAppProfile(pkg.packageName, app.uid),
+                        )
+                    }
+                }
 
                 // WebView Zygote is a single system UID, not a per-user package. Reuse the system icon.
                 val systemInfo = ApplicationInfo(pm.getApplicationInfo("android", 0)).apply {
@@ -96,7 +112,7 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                     packageName = ""
                     applicationInfo = systemInfo
                 }
-                newApps += AppInfo(
+                suApps += AppInfo(
                     label = "WebView Zygote",
                     packageInfo = placeholder,
                     profile = Natives.getAppProfile(WEBVIEW_ZYGOTE_PROFILE_KEY, WEBVIEW_ZYGOTE_UID),
@@ -105,7 +121,7 @@ class SuperUserRepositoryImpl : SuperUserRepository {
                 )
 
                 Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}")
-                Pair(newApps, idsArray.toList())
+                AppList(webUIPackages, suApps, idsArray.toList())
             } finally {
                 withContext(Dispatchers.Main) {
                     RootService.unbind(currentConnection)
