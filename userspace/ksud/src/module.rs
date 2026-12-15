@@ -231,9 +231,16 @@ impl SigchldBlock {
             if remaining.is_zero() {
                 return Ok(false);
             }
+            // c_long is i64 on 64-bit ABIs and i32 on armv7; subsec_nanos
+            // is below 1e9, so both conversions are exact.
+            #[cfg(target_pointer_width = "64")]
+            let tv_nsec = libc::c_long::from(remaining.subsec_nanos());
+            #[cfg(not(target_pointer_width = "64"))]
+            let tv_nsec =
+                libc::c_long::try_from(remaining.subsec_nanos()).unwrap_or(libc::c_long::MAX);
             let timeout = libc::timespec {
                 tv_sec: remaining.as_secs() as libc::time_t,
-                tv_nsec: remaining.subsec_nanos() as libc::c_long,
+                tv_nsec,
             };
             // SIGCHLD stays blocked between waitpid and sigtimedwait to avoid lost wakeups.
             if unsafe {
