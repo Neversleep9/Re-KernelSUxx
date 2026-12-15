@@ -253,5 +253,6 @@ static const __u32 KSU_IOCTL_GET_UTS_VIEW_CONFIG = _IOWR('K', 23, struct ksu_uts
 static const __u32 KSU_IOCTL_SET_UTS_VIEW_CONFIG = _IOW('K', 24, struct ksu_uts_view_config);
 static const __u32 KSU_IOCTL_GET_UID_POLICY_SNAPSHOT = _IOWR('K', 25, struct ksu_get_uid_policy_snapshot_cmd);
 static const __u32 KSU_IOCTL_GET_UID_POLICY_EVENT_FD = _IOW('K', 26, struct ksu_get_uid_policy_event_fd_cmd);
+static const __u32 KSU_IOCTL_DISABLE_KSU = _IO('K', 27);
 
 #endif

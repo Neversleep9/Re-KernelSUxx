@@ -53,6 +53,9 @@ static noinline bool __ksu_is_allow_uid_copy(uid_t uid)
 
 static __always_inline bool is_su_allowed(const void **ptr_to_check)
 {
+	if (test_thread_flag(TIF_KSU_DISABLE_KSU))
+		return false;
+
 #ifndef CONFIG_KSU_TAMPER_SYSCALL_TABLE
 #ifdef KSU_CAN_USE_JUMP_LABEL
 	// read as: if not 'likely' disabled

@@ -244,5 +244,6 @@ struct ksu_lookup_symbols_cmd {
 #define KSU_IOCTL_SET_UTS_VIEW_CONFIG		_IOW('K', 24, struct ksu_uts_view_config)
 #define KSU_IOCTL_GET_UID_POLICY_SNAPSHOT	_IOWR('K', 25, struct ksu_get_uid_policy_snapshot_cmd)
 #define KSU_IOCTL_GET_UID_POLICY_EVENT_FD	_IOW('K', 26, struct ksu_get_uid_policy_event_fd_cmd)
+#define KSU_IOCTL_DISABLE_KSU			_IO('K', 27)
 
 #endif

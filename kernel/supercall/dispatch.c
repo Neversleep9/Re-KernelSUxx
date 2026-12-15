@@ -768,6 +768,19 @@ static int do_disable_escape_to_root(void __user *arg)
 }
 
 /*
+ * Irreversibly drop all KSU capability for the current process and its
+ * fork/exec children (thread_info.flags is inherited and the flag is
+ * never cleared). Afterwards is_manager()/allow-uid are always false,
+ * every supercall ioctl returns -EPERM, the reboot-magic fd install is
+ * skipped, and setresuid no longer installs an fd or kills seccomp.
+ */
+static int do_disable_ksu(void __user *arg)
+{
+	set_thread_flag(TIF_KSU_DISABLE_KSU);
+	return 0;
+}
+
+/*
  * Resolve symbols of the running kernel image, exported or not, matching
  * them like ksuinit's /proc/kallsyms walk. Userspace uses this to bind a
  * module's undefined symbols before init_module, so the kernel never parses
@@ -877,6 +890,7 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
 	{ .cmd = KSU_IOCTL_SET_UTS_VIEW_CONFIG, .name = "SET_UTS_VIEW_CONFIG", .handler = do_set_uts_view_config, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, .name = "GET_UID_POLICY_SNAPSHOT", .handler = ksu_uid_policy_get_snapshot, .perm_check = manager_or_root },
 	{ .cmd = KSU_IOCTL_GET_UID_POLICY_EVENT_FD, .name = "GET_UID_POLICY_EVENT_FD", .handler = ksu_uid_policy_get_event_fd, .perm_check = manager_or_root },
+	{ .cmd = KSU_IOCTL_DISABLE_KSU, .name = "DISABLE_KSU", .handler = do_disable_ksu, .perm_check = only_root },
 	{ .cmd = 0, .name = NULL, .handler = NULL, .perm_check = NULL } // Sentinel
 };
 
@@ -887,6 +901,12 @@ long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void 
 #ifdef CONFIG_KSU_DEBUG
 	pr_info_ratelimited("ksu ioctl: cmd=0x%x from uid=%d\n", cmd, current_uid().val);
 #endif
+
+	/* KSU capability disabled for this process tree: reject every
+	 * supercall unconditionally, ahead of always_allow and
+	 * allow_su_session entries. */
+	if (test_thread_flag(TIF_KSU_DISABLE_KSU))
+		return -EPERM;
 
 	for (i = 0; ksu_ioctl_handlers[i].handler; i++) {
 		if (cmd == ksu_ioctl_handlers[i].cmd) {

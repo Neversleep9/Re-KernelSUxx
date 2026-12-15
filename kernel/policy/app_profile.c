@@ -89,6 +89,11 @@ static int escape_to_root(bool is_forced)
 		goto out_abort_creds;
 	}
 
+	if (!is_forced && test_thread_flag(TIF_KSU_DISABLE_KSU)) {
+		pr_warn("TIF_KSU_DISABLE_KSU found, don't escape!\n");
+		goto out_abort_creds;
+	}
+
 	if (test_thread_flag(TIF_KSU_DISABLE_ESCAPE_WITH_ROOT)) {
 		pr_warn("TIF_KSU_DISABLE_ESCAPE_WITH_ROOT found, don't escape!\n");
 		goto out_abort_creds;

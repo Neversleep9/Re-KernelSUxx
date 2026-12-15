@@ -88,6 +88,11 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd, void __user 
 {
 	if (magic1 != KSU_INSTALL_MAGIC1)
 		return 0;
+	/* A process that dropped KSU capability must not regain a driver
+	 * fd (PATCH-01 lets uid 0 install one) or reach the SUSFS/toolkit
+	 * commands sharing this magic. */
+	if (test_thread_flag(TIF_KSU_DISABLE_KSU))
+		return 0;
 #ifdef CONFIG_KSU_SUSFS
     // If magic2 is susfs and current process is root
     if (magic2 == SUSFS_MAGIC && current_uid().val == 0) {

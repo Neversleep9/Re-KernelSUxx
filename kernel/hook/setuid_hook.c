@@ -84,12 +84,16 @@ static __always_inline void ksu_handle_setresuid_cred(struct cred *new, const st
 	 * below never triggers. Ask for a deferred scan so the app that
 	 * is about to run can be recognised as the manager.
 	 */
-	if (unlikely(!ksu_is_manager_appid_valid()))
+	if (!test_thread_flag(TIF_KSU_DISABLE_KSU) &&
+	    unlikely(!ksu_is_manager_appid_valid()))
 		ksu_request_manager_scan(false);
 
 	// we dont have those new fancy things upstream has
 	// lets just do the original thing where we disable seccomp
-	if (unlikely(is_uid_manager(new_uid)))
+	/* A flagged tree setresuid-ing to the manager appid must not get
+	 * an fd or seccomp killed; it falls through to umount/UTS/SUSFS. */
+	if (!test_thread_flag(TIF_KSU_DISABLE_KSU) &&
+	    unlikely(is_uid_manager(new_uid)))
 		goto install_ksu_fd;
 
 	if (ksu_is_allow_uid_for_current(new_uid))
