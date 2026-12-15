@@ -427,88 +427,117 @@ out:
 	}	
 }
 
-static int throne_tracker_thread(void *data)
+/*
+ * Every scan runs on one dedicated unbound workqueue. Callers only set a
+ * pending flag and queue the shared work item, so hooks never do VFS work
+ * and never spawn a kthread per rescan. A full scan always wins over a
+ * prune-only request: throne_tracker_fn() prunes after a full scan too.
+ * Requests that arrive while a scan is running stay pending and are
+ * picked up by the next pass of the work function, so the last
+ * packages.list write is never lost.
+ */
+static void ksu_throne_scan_work_fn(struct work_struct *work);
+static DECLARE_WORK(ksu_throne_scan_work, ksu_throne_scan_work_fn);
+static struct workqueue_struct *ksu_throne_wq;
+static DEFINE_SPINLOCK(ksu_throne_scan_lock);
+static bool ksu_throne_pending_full;
+static bool ksu_throne_pending_prune;
+static unsigned long ksu_throne_scan_last;
+static bool ksu_throne_scan_last_valid;
+static unsigned int ksu_throne_scan_attempts;
+
+static void ksu_throne_queue(bool prune_only)
 {
-	// now de-void it here
-	bool prune_only = (bool)data;
+	unsigned long flags;
 
-	pr_info("throne_tracker: pid: %d started\n", current->pid);
+	spin_lock_irqsave(&ksu_throne_scan_lock, flags);
+	if (prune_only)
+		ksu_throne_pending_prune = true;
+	else
+		ksu_throne_pending_full = true;
+	spin_unlock_irqrestore(&ksu_throne_scan_lock, flags);
 
-	guarded_mutex_lock(&throne_tracker_mutex);
-
-test_tmp:
-	if (!is_file_existing("/data/system/packages.list.tmp"))
-		goto test_list;
-
-	if (IS_ENABLED(CONFIG_KSU_DEBUG))
-		pr_info("throne_tracker: rename not finished! retry!\n");
-
-	msleep(20); // yield
-	goto test_tmp;
-
-test_list:
-	if (is_file_stable(SYSTEM_PACKAGES_LIST_PATH))
-		goto start_tt;
-
-	if (IS_ENABLED(CONFIG_KSU_DEBUG))
-		pr_info("throne_tracker: rename not finished! retry!\n");
-
-	msleep(20); // yield
-	goto test_list;	
-
-start_tt:
-	// lessen that window where user opens manager right away, yet its not crowned
-	set_user_nice(current, -10);
-
-	// this in exchange of override creds, we escape this whole thread.
-	escape_to_root_forced();
-	throne_tracker_fn(prune_only);
-
-	pr_info("throne_tracker: pid: %d exit!\n", current->pid);
-	return 0;
+	queue_work(ksu_throne_wq ?: system_unbound_wq, &ksu_throne_scan_work);
 }
 
-void track_throne(bool prune_only)
+/*
+ * Wait for the packages.list rename to settle, but only for a bounded
+ * time. The old kthread waited forever, holding the tracker mutex, so a
+ * stuck .tmp file or a not-yet-decrypted /data blocked every later scan.
+ * On timeout the scan runs anyway: it either reads the previous list or
+ * fails to open it, and the next trigger retries.
+ */
+#define KSU_THRONE_STABLE_TRIES 100
+
+static void ksu_throne_wait_stable(void)
 {
-#ifndef CONFIG_KSU_THRONE_TRACKER_ALWAYS_THREADED
-	static void *label = &&first_run;
-	goto *label;
+	int i;
 
-first_run:
-	mutex_lock(&throne_tracker_mutex);
-	throne_tracker_fn(prune_only);
-	mutex_unlock(&throne_tracker_mutex);
-
-	label = &&threaded;
-	return;
-threaded:
-#endif
-	// HACK: force cast prune_only to be a void *
-	kthread_run(throne_tracker_thread, (void *)prune_only, "kthread");
+	for (i = 0; i < KSU_THRONE_STABLE_TRIES; i++) {
+		if (!is_file_existing("/data/system/packages.list.tmp") &&
+		    is_file_stable(SYSTEM_PACKAGES_LIST_PATH))
+			return;
+		if (IS_ENABLED(CONFIG_KSU_DEBUG))
+			pr_info("throne_tracker: rename not finished! retry!\n");
+		msleep(20);
+	}
+	pr_info("throne_tracker: packages.list not stable, scanning anyway\n");
 }
 
-static void ksu_throne_scan_work_fn(struct work_struct *work)
+static void ksu_throne_run_scan(bool prune_only)
 {
 	/*
-	 * The pooled kworker must not keep root creds after the scan, and
-	 * the scan itself needs them to read packages.list and /data/app.
-	 * track_throne() may still run its first scan inline here; later
-	 * scans escape to root in their own kthread.
+	 * The worker must not keep root creds after the scan, and the scan
+	 * itself needs them to read packages.list and /data/app, so borrow
+	 * ksu_cred for the duration and revert before returning to the pool.
 	 */
 	const struct cred *saved = NULL;
 
+	// lessen that window where user opens manager right away, yet its not crowned
+	set_user_nice(current, -10);
+
 	if (ksu_cred)
 		saved = override_creds(ksu_cred);
-	track_throne(false);
+
+	mutex_lock(&throne_tracker_mutex);
+	ksu_throne_wait_stable();
+	// kworker runs in nullfs since 7.3+
+#ifdef scoped_with_init_fs
+	scoped_with_init_fs()
+		throne_tracker_fn(prune_only);
+#else
+	throne_tracker_fn(prune_only);
+#endif
+	mutex_unlock(&throne_tracker_mutex);
+
 	if (saved)
 		revert_creds(saved);
 }
 
-static DECLARE_WORK(ksu_throne_scan_work, ksu_throne_scan_work_fn);
-static DEFINE_SPINLOCK(ksu_throne_scan_lock);
-static unsigned long ksu_throne_scan_last;
-static bool ksu_throne_scan_last_valid;
-static unsigned int ksu_throne_scan_attempts;
+static void ksu_throne_scan_work_fn(struct work_struct *work)
+{
+	for (;;) {
+		unsigned long flags;
+		bool prune_only;
+
+		spin_lock_irqsave(&ksu_throne_scan_lock, flags);
+		if (!ksu_throne_pending_full && !ksu_throne_pending_prune) {
+			spin_unlock_irqrestore(&ksu_throne_scan_lock, flags);
+			return;
+		}
+		prune_only = !ksu_throne_pending_full;
+		ksu_throne_pending_full = false;
+		ksu_throne_pending_prune = false;
+		spin_unlock_irqrestore(&ksu_throne_scan_lock, flags);
+
+		ksu_throne_run_scan(prune_only);
+	}
+}
+
+void track_throne(bool prune_only)
+{
+	ksu_throne_queue(prune_only);
+}
 
 /*
  * A scan walks /data/app and verifies APK signatures until it finds the
@@ -562,15 +591,20 @@ out:
 	spin_unlock_irqrestore(&ksu_throne_scan_lock, flags);
 
 	if (queue)
-		schedule_work(&ksu_throne_scan_work);
+		ksu_throne_queue(false);
 }
 
 void __init ksu_throne_tracker_init()
 {
-	// nothing to do
+	ksu_throne_wq = alloc_workqueue("pkg_scan", WQ_UNBOUND | WQ_MEM_RECLAIM, 1);
+	if (!ksu_throne_wq)
+		pr_err("throne_tracker: workqueue alloc failed, using system wq\n");
 }
 
 void __exit ksu_throne_tracker_exit()
 {
-	// nothing to do
+	if (ksu_throne_wq) {
+		destroy_workqueue(ksu_throne_wq);
+		ksu_throne_wq = NULL;
+	}
 }

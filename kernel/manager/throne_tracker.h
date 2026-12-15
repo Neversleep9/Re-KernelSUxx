@@ -5,6 +5,10 @@ void ksu_throne_tracker_init();
 
 void ksu_throne_tracker_exit();
 
+/*
+ * Queue an async package scan and return immediately. The manager is
+ * not necessarily crowned yet when this returns.
+ */
 void track_throne(bool prune_only);
 
 /*
