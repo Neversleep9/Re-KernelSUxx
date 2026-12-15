@@ -106,7 +106,6 @@ import xx.gusss.ksu.ui.theme.KernelSUTheme
 import xx.gusss.ksu.ui.theme.LocalColorMode
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
 import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBar
-import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBarBlur
 import xx.gusss.ksu.ui.theme.LocalEnableNavigationBadge
 import xx.gusss.ksu.ui.theme.LocalModuleDescriptionMaxLines
 import xx.gusss.ksu.ui.util.LocalPageBackdrop
@@ -121,6 +120,7 @@ import xx.gusss.ksu.ui.viewmodel.SuperUserViewModel
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
@@ -199,7 +199,6 @@ class MainActivity : ComponentActivity() {
                 LocalColorMode provides appSettings.colorMode.value,
                 LocalEnableBlur provides uiState.enableBlur,
                 LocalEnableFloatingBottomBar provides uiState.enableFloatingBottomBar,
-                LocalEnableFloatingBottomBarBlur provides uiState.enableFloatingBottomBarBlur,
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,
@@ -340,7 +339,6 @@ fun MainScreen(
     val navController = LocalNavigator.current
     val enableBlur = LocalEnableBlur.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
-    val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val useNavigationRail = useNavigationRail(enableFloatingBottomBar)
     val uiMode = LocalUiMode.current
     val isFullFeatured = Natives.isFullFeatured()
@@ -438,10 +436,7 @@ fun MainScreen(
     }
     val blurBackdrop = rememberBlurBackdrop(uiMode == UiMode.Miuix && enableBlur && !useNavigationRail && !enableFloatingBottomBar)
 
-    val backdrop = rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 
     val settledPage = mainPagerState.pagerState.settledPage
     LaunchedEffect(settledPage) {
@@ -476,7 +471,7 @@ fun MainScreen(
                             mode = pagerMode,
                             enabled = true,
                         )
-                        .then(if (enableFloatingBottomBar && enableFloatingBottomBarBlur) Modifier.layerBackdrop(backdrop) else Modifier),
+                        .then(if (enableFloatingBottomBar && isRuntimeShaderSupported()) Modifier.layerBackdrop(backdrop) else Modifier),
                     state = mainPagerState.pagerState,
                     beyondViewportPageCount = if (contentReady) 3 else 0,
                     overscrollEffect = null,

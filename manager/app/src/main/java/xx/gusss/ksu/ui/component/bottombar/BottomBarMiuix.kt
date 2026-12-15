@@ -25,7 +25,6 @@ import xx.gusss.ksu.ui.LocalMainPagerState
 import xx.gusss.ksu.ui.component.FloatingBottomBar
 import xx.gusss.ksu.ui.component.FloatingBottomBarItem
 import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBar
-import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
@@ -56,7 +55,6 @@ fun BottomBarMiuix(
 
     val mainState = LocalMainPagerState.current
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
-    val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
 
     // Limited mode only exposes Home (page 0) and Settings (page 1 there).
     val destinations = if (fullFeatured) {
@@ -97,7 +95,7 @@ fun BottomBarMiuix(
             onSelected = { mainState.animateToPage(it) },
             backdrop = backdrop,
             tabsCount = items.size,
-            isBlurEnabled = enableFloatingBottomBarBlur,
+            isBlurEnabled = isRuntimeShaderSupported(),
         ) { activateTab ->
             items.forEachIndexed { index, item ->
                 FloatingBottomBarItem(
