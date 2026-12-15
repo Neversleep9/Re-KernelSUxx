@@ -309,7 +309,7 @@ private fun moduleRebootSuggestion(zip: File): RebootSuggestion {
             // Bounded, strict UTF-8: an oversize or malformed prop fails here and
             // falls back to the legacy reboot suggestion, never to "none".
             val bytes = ScriptPackage.bounded(
-                archive.getInputStream(entry), ScriptPackage.MAX_PROP_BYTES
+                archive.getInputStream(entry), ScriptPackage.MAX_PROP_BYTES.toLong()
             ).use { it.readBytes() }
             ScriptPackage.parseModuleProp(
                 Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
