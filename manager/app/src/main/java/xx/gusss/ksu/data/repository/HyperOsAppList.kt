@@ -30,13 +30,10 @@ internal class HyperOsAppList {
 
     class Loaded(
         val packages: List<PackageInfo>,
-        private val markers: Map<Revision, Boolean>,
+        private val isMarked: (PackageInfo) -> Boolean,
     ) {
         // True only for code-less packages marked hyperos_package in their manifest.
-        fun isHyperOsMarked(pkg: PackageInfo): Boolean {
-            val revision = pkg.codeLessRevision() ?: return false
-            return markers[revision] == true
-        }
+        fun isHyperOsMarked(pkg: PackageInfo): Boolean = isMarked(pkg)
     }
 
     suspend fun load(fetch: suspend (readMetadata: Boolean) -> List<PackageInfo>): Loaded {
@@ -61,6 +58,9 @@ internal class HyperOsAppList {
             app.metaData = null
         }
         markers = next
-        return Loaded(packages, next)
+        return Loaded(packages) { pkg ->
+            val revision = pkg.codeLessRevision() ?: return@Loaded false
+            next[revision] == true
+        }
     }
 }
