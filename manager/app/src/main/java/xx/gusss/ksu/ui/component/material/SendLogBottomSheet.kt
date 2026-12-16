@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +66,8 @@ fun SendLogBottomSheet(
     val context = LocalContext.current
     val activity = context.findComponentActivity()
     val logSaved = stringResource(R.string.log_saved)
+    val logSaveFailed = stringResource(R.string.log_save_failed)
+    val logCollectFailed = stringResource(R.string.log_collect_failed)
     val sendLog = stringResource(R.string.send_log)
     val loadingDialog = rememberLoadingDialog()
     val haptic = LocalHapticFeedback.current
@@ -85,20 +88,32 @@ fun SendLogBottomSheet(
         val lifecycleScope = activity?.lifecycleScope ?: scope
         lifecycleScope.launch {
             loadingDialog.show()
-            try {
+            val saved = try {
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { output ->
-                        getBugreportFile(context).inputStream().use {
-                            it.copyTo(output)
-                        }
+                    // Collect first and only open the destination once a real
+                    // archive exists, so a failed collection cannot leave a
+                    // 0-byte file behind or throw on a missing archive.
+                    val bugreport = getBugreportFile(context)
+                    check(bugreport.isFile && bugreport.length() > 0) {
+                        "Bugreport archive was not created"
+                    }
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("Could not open the selected destination")
+                    output.use { sink ->
+                        bugreport.inputStream().use { it.copyTo(sink) }
                     }
                 }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
             } finally {
                 loadingDialog.hide()
             }
             dismiss()
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(logSaved)
+            snackbarHostState.showSnackbar(if (saved) logSaved else logSaveFailed)
         }
     }
     ModalBottomSheet(
@@ -141,28 +156,40 @@ fun SendLogBottomSheet(
                         modifier = Modifier.size(64.dp),
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                            scope.launch {
-                                val bugreport = loadingDialog.withLoading {
-                                    withContext(Dispatchers.IO) {
-                                        getBugreportFile(context)
+                            val lifecycleScope = activity?.lifecycleScope ?: scope
+                            lifecycleScope.launch {
+                                try {
+                                    val bugreport = loadingDialog.withLoading {
+                                        withContext(Dispatchers.IO) {
+                                            getBugreportFile(context).also { file ->
+                                                check(file.isFile && file.length() > 0) {
+                                                    "Bugreport archive was not created"
+                                                }
+                                            }
+                                        }
                                     }
-                                }
 
-                                val uri: Uri = FileProvider.getUriForFile(
-                                    context, "${BuildConfig.APPLICATION_ID}.fileprovider", bugreport
-                                )
-
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    setDataAndType(uri, "application/gzip")
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-
-                                context.startActivity(
-                                    Intent.createChooser(
-                                        shareIntent, sendLog
+                                    val uri: Uri = FileProvider.getUriForFile(
+                                        context, "${BuildConfig.APPLICATION_ID}.fileprovider", bugreport
                                     )
-                                )
+
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        setDataAndType(uri, "application/gzip")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            shareIntent, sendLog
+                                        )
+                                    )
+                                } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(logCollectFailed)
+                                }
                             }
                         }) {
                         Icon(

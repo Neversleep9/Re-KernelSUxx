@@ -59,8 +59,12 @@ fun getBugreportFile(context: Context): File {
     shell.newJob().add("ls -alRZ /data/adb > ${adbFileDetails.absolutePath}").exec()
     shell.newJob().add("du -sh /data/adb/ksu/* > ${ksuFileSize.absolutePath}").exec()
     shell.newJob().add("cp /data/system/packages.list ${appListFile.absolutePath}").exec()
-    // set restricted context to filter privacy props
-    shell.newJob().add("echo -n u:r:untrusted_app:s0 > /proc/thread-self/attr/current; getprop > ${propFile.absolutePath}").exec()
+    // Filter privacy props by reading them from a restricted SELinux
+    // context (#2050). This must run in a subshell: echo is a shell
+    // builtin, so writing attr/current in the persistent root shell
+    // itself would change that shell's own context to untrusted_app and
+    // every later command in it (cp, tar, ...) would be denied.
+    shell.newJob().add("(echo -n u:r:untrusted_app:s0 > /proc/thread-self/attr/current; getprop) > ${propFile.absolutePath}").exec()
     shell.newJob().add("cp /data/adb/ksu/.allowlist ${allowListFile.absolutePath}").exec()
     shell.newJob().add("cp /proc/modules ${procModules.absolutePath}").exec()
     shell.newJob().add("cp /proc/bootconfig ${bootConfig.absolutePath}").exec()
@@ -112,6 +116,9 @@ fun getBugreportFile(context: Context): File {
 
     val targetFile = File(context.cacheDir, "KernelSU_bugreport_${current}.tar.gz")
 
+    // Drop any stale archive from the same minute so a failed tar below
+    // cannot be mistaken for a fresh bugreport by the caller.
+    targetFile.delete()
     shell.newJob().add("tar czf ${targetFile.absolutePath} -C ${bugreportDir.absolutePath} .").exec()
     shell.newJob().add("rm -rf ${bugreportDir.absolutePath}").exec()
     shell.newJob().add("chmod 0644 ${targetFile.absolutePath}").exec()

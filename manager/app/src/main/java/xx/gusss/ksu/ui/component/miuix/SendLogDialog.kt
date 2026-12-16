@@ -1,8 +1,11 @@
 package xx.gusss.ksu.ui.component.miuix
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,24 +53,50 @@ fun SendLogDialog(
     loadingDialog: LoadingDialogHandle,
 ) {
     val context = LocalContext.current
+    val activity = context.findComponentActivity()
     val scope = rememberCoroutineScope()
     val logSavedText = stringResource(R.string.log_saved)
+    val logSaveFailedText = stringResource(R.string.log_save_failed)
+    val logCollectFailedText = stringResource(R.string.log_collect_failed)
     val sendLogText = stringResource(R.string.send_log)
     val exportBugreportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/gzip")
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch(Dispatchers.IO) {
+        // The dialog is dismissed as soon as the picker launches, so run on
+        // the activity scope: a composition-scoped coroutine can be
+        // cancelled (or crash the app on error) once this leaves composition.
+        val lifecycleScope = activity?.lifecycleScope ?: scope
+        lifecycleScope.launch {
             loadingDialog.show()
-            context.contentResolver.openOutputStream(uri)?.use { output ->
-                getBugreportFile(context).inputStream().use {
-                    it.copyTo(output)
+            val saved = try {
+                withContext(Dispatchers.IO) {
+                    // Collect first and only open the destination once a real
+                    // archive exists, so a failed collection cannot leave a
+                    // 0-byte file behind or throw on a missing archive.
+                    val bugreport = getBugreportFile(context)
+                    check(bugreport.isFile && bugreport.length() > 0) {
+                        "Bugreport archive was not created"
+                    }
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: error("Could not open the selected destination")
+                    output.use { sink ->
+                        bugreport.inputStream().use { it.copyTo(sink) }
+                    }
                 }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            } finally {
+                loadingDialog.hide()
             }
-            loadingDialog.hide()
-            withContext(Dispatchers.Main) {
-                Toast.makeText(context, logSavedText, Toast.LENGTH_SHORT).show()
-            }
+            Toast.makeText(
+                context,
+                if (saved) logSavedText else logSaveFailedText,
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
     GlassDialog(
@@ -117,33 +148,48 @@ fun SendLogDialog(
                         )
                     },
                     onClick = {
-                        scope.launch {
+                        val lifecycleScope = activity?.lifecycleScope ?: scope
+                        lifecycleScope.launch {
                             onDismissRequest()
-                            val bugreport = loadingDialog.withLoading {
-                                withContext(Dispatchers.IO) {
-                                    getBugreportFile(context)
+                            try {
+                                val bugreport = loadingDialog.withLoading {
+                                    withContext(Dispatchers.IO) {
+                                        getBugreportFile(context).also { file ->
+                                            check(file.isFile && file.length() > 0) {
+                                                "Bugreport archive was not created"
+                                            }
+                                        }
+                                    }
                                 }
-                            }
 
-                            val uri: Uri =
-                                FileProvider.getUriForFile(
+                                val uri: Uri =
+                                    FileProvider.getUriForFile(
+                                        context,
+                                        "${BuildConfig.APPLICATION_ID}.fileprovider",
+                                        bugreport
+                                    )
+
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    setDataAndType(uri, "application/gzip")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        shareIntent,
+                                        sendLogText
+                                    )
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                Toast.makeText(
                                     context,
-                                    "${BuildConfig.APPLICATION_ID}.fileprovider",
-                                    bugreport
-                                )
-
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                setDataAndType(uri, "application/gzip")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    logCollectFailedText,
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
-
-                            context.startActivity(
-                                Intent.createChooser(
-                                    shareIntent,
-                                    sendLogText
-                                )
-                            )
                         }
                     },
                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -162,4 +208,12 @@ fun SendLogDialog(
             }
         }
     )
+}
+
+private tailrec fun Context.findComponentActivity(): ComponentActivity? {
+    return when (this) {
+        is ComponentActivity -> this
+        is ContextWrapper -> baseContext.findComponentActivity()
+        else -> null
+    }
 }
