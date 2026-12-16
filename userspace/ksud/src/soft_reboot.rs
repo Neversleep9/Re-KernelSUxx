@@ -139,10 +139,16 @@ fn reset_boot_completed() -> Result<()> {
     info!("reset boot complete prop to 0");
     rp.set("sys.boot_completed", "0")
         .context("Failed to set sys.boot_completed to 0")?;
-    // Avoid running into rescue party
-    info!("reset crashrecovery prop to 0");
-    rp.set("crashrecovery.rescue_boot_count", "0")
-        .context("Failed to set crashrecovery.rescue_boot_count to 0")?;
+    // Avoid running into rescue party. Only reset an existing count:
+    // creating the prop on a device that never rescue-booted is itself
+    // a fingerprint of soft-reboot tooling.
+    if sys_prop::get("crashrecovery.rescue_boot_count")
+        .is_some_and(|v| !v.is_empty() && v != "0")
+    {
+        info!("reset crashrecovery prop to 0");
+        rp.set("crashrecovery.rescue_boot_count", "0")
+            .context("Failed to set crashrecovery.rescue_boot_count to 0")?;
+    }
     Ok(())
 }
 

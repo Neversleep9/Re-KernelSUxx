@@ -415,11 +415,26 @@ pub fn ensure_session_cgroup() {
     if !Path::new("/sys/fs/cgroup/cgroup.procs").exists() {
         return;
     }
+    // Keep the group invisible to unprivileged apps: only root ever
+    // writes cgroup.procs, and members inherit membership by fork.
+    // Without this, the non-stock top-level group is enumerable and
+    // its process list may be readable depending on SELinux policy.
+    let tighten = || {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            defs::SESSION_CGROUP,
+            std::fs::Permissions::from_mode(0o700),
+        )
+    };
     let procs = Path::new(defs::SESSION_CGROUP).join("cgroup.procs");
     if procs.exists() {
+        // May have been created by an older ksud without the
+        // restrictive mode earlier in this boot.
+        let _ = tighten();
         return;
     }
     let result = std::fs::create_dir(defs::SESSION_CGROUP).and_then(|()| {
+        tighten()?;
         // Probe writability without moving this process into the group.
         OpenOptions::new().append(true).open(&procs).map(|_| ())
     });
