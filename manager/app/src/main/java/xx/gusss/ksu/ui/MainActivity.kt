@@ -243,7 +243,12 @@ class MainActivity : ComponentActivity() {
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,
             ) {
-                KernelSUTheme(appSettings = effectiveAppSettings, uiMode = uiMode, glassBackground = backgroundBitmap != null) {
+                KernelSUTheme(
+                    appSettings = effectiveAppSettings,
+                    uiMode = uiMode,
+                    glassBackground = backgroundBitmap != null,
+                    glassOpacity = uiState.customBackgroundGlassOpacity,
+                ) {
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
                             NavSwipeDirection.RightToLeft

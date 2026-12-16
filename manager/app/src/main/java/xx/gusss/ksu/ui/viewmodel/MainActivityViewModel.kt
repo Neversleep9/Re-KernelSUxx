@@ -70,6 +70,7 @@ class MainActivityViewModel(
             customBackgroundVersion = settingRepo.customBackgroundVersion,
             customBackgroundBlur = settingRepo.customBackgroundBlur,
             customBackgroundDim = settingRepo.customBackgroundDim,
+            customBackgroundGlassOpacity = settingRepo.customBackgroundGlassOpacity,
             customBackgroundAccent = settingRepo.customBackgroundAccent,
             uiMode = UiMode.fromValue(settingRepo.uiMode),
         )
@@ -87,6 +88,7 @@ class MainActivityViewModel(
             "custom_background_version",
             "custom_background_blur",
             "custom_background_dim",
+            "custom_background_glass_opacity",
             "custom_background_accent",
             "enable_blur",
             "enable_floating_bottom_bar",

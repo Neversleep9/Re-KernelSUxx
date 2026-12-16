@@ -14,6 +14,8 @@ import xx.gusss.ksu.ui.LocalUiMode
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.navigation3.Navigator
 import xx.gusss.ksu.ui.navigation3.Route
+import xx.gusss.ksu.ui.viewmodel.HomeViewModel
+import xx.gusss.ksu.ui.viewmodel.ModuleViewModel
 import xx.gusss.ksu.ui.viewmodel.SettingsViewModel
 
 @Composable
@@ -23,7 +25,21 @@ fun SettingPager(
     isCurrentPage: Boolean = true,
 ) {
     val viewModel = viewModel<SettingsViewModel>()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val settingsUiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Red update badges reuse the existing update-check state: the Home
+    // manager check and the module update info synced in MainActivity.
+    // Nothing new is fetched here, so a badge only shows for an update
+    // those checks actually found.
+    val homeUiState by viewModel<HomeViewModel>().uiState.collectAsStateWithLifecycle()
+    val moduleUiState by viewModel<ModuleViewModel>().uiState.collectAsStateWithLifecycle()
+    val uiState = settingsUiState.copy(
+        managerUpdateAvailable = homeUiState.checkUpdateEnabled && homeUiState.hasUpdate,
+        moduleUpdateCount = if (settingsUiState.checkModuleUpdate) {
+            moduleUiState.updateInfo.count { it.value.downloadUrl.isNotBlank() }
+        } else {
+            0
+        },
+    )
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
 
@@ -67,6 +83,7 @@ fun SettingPager(
         onRemoveCustomBackground = viewModel::removeCustomBackground,
         onSetCustomBackgroundBlur = viewModel::setCustomBackgroundBlur,
         onSetCustomBackgroundDim = viewModel::setCustomBackgroundDim,
+        onSetCustomBackgroundGlassOpacity = viewModel::setCustomBackgroundGlassOpacity,
     )
 
     when (LocalUiMode.current) {

@@ -23,6 +23,8 @@ interface SettingsRepository {
     var customBackgroundVersion: Long
     var customBackgroundBlur: Float
     var customBackgroundDim: Float
+    /** Card glass alpha over the custom background; see GlassColors. */
+    var customBackgroundGlassOpacity: Float
     /** Accent seed color derived from the background image; 0 means none. */
     var customBackgroundAccent: Int
     var enableWebDebugging: Boolean

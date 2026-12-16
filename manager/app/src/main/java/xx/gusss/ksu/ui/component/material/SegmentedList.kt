@@ -5,13 +5,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +24,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -51,6 +56,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -66,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
@@ -103,6 +110,9 @@ fun SegmentedColumn(
     modifier: Modifier = Modifier,
     title: String = "",
     visibleLen: Int = 0,
+    // iOS inset grouped list: one rounded card for the whole group with
+    // indented hairline separators, instead of segmented rows with gaps.
+    insetGrouped: Boolean = false,
     content: List<@Composable () -> Unit>,
 ) {
     if (content.isEmpty()) return
@@ -116,18 +126,64 @@ fun SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            content.forEachIndexed { index, itemContent ->
-                CompositionLocalProvider(
-                    LocalListItemShapes provides defaultSingleSegmentedShape(
-                        index = index,
-                        count = if (visibleLen > 0) visibleLen else content.size
-                    ),
-                ) {
-                    itemContent()
+        if (insetGrouped) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = colorScheme.surfaceBright,
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                Column {
+                    content.forEachIndexed { index, itemContent ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 56.dp),
+                                thickness = 0.5.dp,
+                                color = colorScheme.outlineVariant.copy(alpha = 0.6f),
+                            )
+                        }
+                        CompositionLocalProvider(
+                            LocalListItemShapes provides ListItemDefaults.segmentedShapes(0, 1)
+                                .copy(shape = RoundedCornerShape(0.dp)),
+                        ) {
+                            itemContent()
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                content.forEachIndexed { index, itemContent ->
+                    CompositionLocalProvider(
+                        LocalListItemShapes provides defaultSingleSegmentedShape(
+                            index = index,
+                            count = if (visibleLen > 0) visibleLen else content.size
+                        ),
+                    ) {
+                        itemContent()
+                    }
                 }
             }
         }
+    }
+}
+
+/** Red iOS-style count badge, for example for an available update. */
+@Composable
+fun UpdateCountBadge(count: Int) {
+    if (count <= 0) return
+    Box(
+        modifier = Modifier
+            .heightIn(min = 22.dp)
+            .background(Color(0xFFFF3B30), CircleShape)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = count.toString(),
+            color = Color.White,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+        )
     }
 }
 
@@ -389,6 +445,7 @@ fun SegmentedSwitchItem(
     colors: ListItemColors = defaultSegmentedColors(),
     checked: Boolean,
     enabled: Boolean = true,
+    badgeCount: Int = 0,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -405,12 +462,18 @@ fun SegmentedSwitchItem(
         headlineContent = { Text(title) },
         leadingContent = icon?.let { { Icon(it, title) } },
         trailingContent = {
-            ExpressiveSwitch(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = null,
-                interactionSource = interactionSource,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                UpdateCountBadge(badgeCount)
+                ExpressiveSwitch(
+                    checked = checked,
+                    enabled = enabled,
+                    onCheckedChange = null,
+                    interactionSource = interactionSource,
+                )
+            }
         },
         supportingContent = summary?.let { { Text(it) } }
     )

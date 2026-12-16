@@ -12,6 +12,9 @@ import xx.gusss.ksu.ksuApp
 import xx.gusss.ksu.magica.BootCompletedReceiver
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.screen.modulerepo.RepoSort
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_DEFAULT
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MAX
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MIN
 import xx.gusss.ksu.ui.theme.PaletteStyle
 import xx.gusss.ksu.ui.util.execKsud
 import xx.gusss.ksu.ui.util.getBootHideStatus as getKsudBootHideStatus
@@ -124,6 +127,16 @@ class SettingsRepositoryImpl : SettingsRepository {
     override var customBackgroundDim: Float
         get() = prefs.getFloat("custom_background_dim", 0.32f).coerceIn(0f, 0.8f)
         set(value) = prefs.edit { putFloat("custom_background_dim", value.coerceIn(0f, 0.8f)) }
+
+    override var customBackgroundGlassOpacity: Float
+        get() = prefs.getFloat("custom_background_glass_opacity", GLASS_OPACITY_DEFAULT)
+            .coerceIn(GLASS_OPACITY_MIN, GLASS_OPACITY_MAX)
+        set(value) = prefs.edit {
+            putFloat(
+                "custom_background_glass_opacity",
+                value.coerceIn(GLASS_OPACITY_MIN, GLASS_OPACITY_MAX)
+            )
+        }
 
     override var customBackgroundAccent: Int
         get() = prefs.getInt("custom_background_accent", 0)

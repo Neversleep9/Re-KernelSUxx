@@ -17,6 +17,7 @@ data class MainActivityUiState(
     val customBackgroundVersion: Long = 0L,
     val customBackgroundBlur: Float = 18f,
     val customBackgroundDim: Float = 0.32f,
+    val customBackgroundGlassOpacity: Float = 0.42f,
     val customBackgroundAccent: Int = 0,
     val uiMode: UiMode,
 )

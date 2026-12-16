@@ -1,10 +1,12 @@
 package xx.gusss.ksu.ui.screen.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,8 +22,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -40,6 +46,8 @@ import xx.gusss.ksu.ui.component.bottombar.miuixPageTopBarInsets
 import xx.gusss.ksu.ui.component.dialog.rememberLoadingDialog
 import xx.gusss.ksu.ui.component.miuix.SendLogDialog
 import xx.gusss.ksu.ui.component.uninstalldialog.UninstallDialog
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MAX
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MIN
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
 import xx.gusss.ksu.ui.util.LocalPageBackdrop
 import xx.gusss.ksu.ui.util.overScrollTopAppBar
@@ -47,6 +55,7 @@ import xx.gusss.ksu.ui.util.rememberBlurBackdrop
 import xx.gusss.ksu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -114,19 +123,40 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
-                        SwitchPreference(
-                            title = stringResource(id = R.string.settings_check_update),
-                            summary = stringResource(id = R.string.settings_check_update_summary),
-                            checked = uiState.checkUpdate,
-                            onCheckedChange = actions.onSetCheckUpdate
-                        )
-                        KsuIsValid {
+                        Box {
                             SwitchPreference(
-                                title = stringResource(id = R.string.settings_module_check_update),
+                                title = stringResource(id = R.string.settings_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
-                                checked = uiState.checkModuleUpdate,
-                                onCheckedChange = actions.onSetCheckModuleUpdate
+                                checked = uiState.checkUpdate,
+                                onCheckedChange = actions.onSetCheckUpdate
                             )
+                            if (uiState.managerUpdateAvailable) {
+                                UpdateCountBadgeMiuix(
+                                    count = 1,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .padding(end = 68.dp),
+                                )
+                            }
+                        }
+                        KsuIsValid {
+                            InsetDivider()
+                            Box {
+                                SwitchPreference(
+                                    title = stringResource(id = R.string.settings_module_check_update),
+                                    summary = stringResource(id = R.string.settings_check_update_summary),
+                                    checked = uiState.checkModuleUpdate,
+                                    onCheckedChange = actions.onSetCheckModuleUpdate
+                                )
+                                if (uiState.moduleUpdateCount > 0) {
+                                    UpdateCountBadgeMiuix(
+                                        count = uiState.moduleUpdateCount,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .padding(end = 68.dp),
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -143,6 +173,7 @@ fun SettingPagerMiuix(
                             selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
                             onSelectedIndexChange = actions.onSetUiModeIndex
                         )
+                        InsetDivider()
                         ArrowPreference(
                             title = stringResource(id = R.string.settings_theme),
                             summary = stringResource(id = R.string.settings_theme_summary),
@@ -187,6 +218,7 @@ fun SettingPagerMiuix(
                             var blurValue by remember(uiState.customBackgroundBlur) {
                                 mutableFloatStateOf(uiState.customBackgroundBlur)
                             }
+                            InsetDivider()
                             BasicComponent(
                                 title = stringResource(id = R.string.settings_background_blur),
                                 endActions = {
@@ -213,6 +245,7 @@ fun SettingPagerMiuix(
                             var dimValue by remember(uiState.customBackgroundDim) {
                                 mutableFloatStateOf(uiState.customBackgroundDim)
                             }
+                            InsetDivider()
                             BasicComponent(
                                 title = stringResource(id = R.string.settings_background_dim),
                                 endActions = {
@@ -236,6 +269,34 @@ fun SettingPagerMiuix(
                                     )
                                 },
                             )
+                            var glassValue by remember(uiState.customBackgroundGlassOpacity) {
+                                mutableFloatStateOf(uiState.customBackgroundGlassOpacity)
+                            }
+                            InsetDivider()
+                            BasicComponent(
+                                title = stringResource(id = R.string.settings_background_glass_opacity),
+                                endActions = {
+                                    Text(
+                                        text = "${(glassValue * 100).toInt()}%",
+                                        color = colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                bottomAction = {
+                                    Slider(
+                                        value = glassValue,
+                                        onValueChange = {
+                                            glassValue = it
+                                            actions.onSetCustomBackgroundGlassOpacity(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundGlassOpacity(glassValue)
+                                        },
+                                        valueRange = GLASS_OPACITY_MIN..GLASS_OPACITY_MAX,
+                                        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                    )
+                                },
+                            )
+                            InsetDivider()
                             ArrowPreference(
                                 title = stringResource(id = R.string.settings_background_remove),
                                 onClick = actions.onRemoveCustomBackground
@@ -292,6 +353,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_kernel_umount_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_kernel_umount),
                                 summary = umountSummary,
@@ -306,6 +368,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_selinux_hide_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_selinux_hide),
                                 summary = selinuxHideSummary,
@@ -320,6 +383,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_sulog_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_sulog),
                                 summary = sulogSummary,
@@ -334,6 +398,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_adb_root_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_adb_root),
                                 summary = adbRootSummary,
@@ -342,6 +407,7 @@ fun SettingPagerMiuix(
                                 onCheckedChange = actions.onSetAdbRootEnabled
                             )
 
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_boot_hide),
                                 summary = stringResource(id = R.string.settings_boot_hide_summary),
@@ -359,6 +425,7 @@ fun SettingPagerMiuix(
                                 onCheckedChange = actions.onSetBootHideEnabled
                             )
 
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_uts_view),
                                 summary = stringResource(id = R.string.settings_uts_view_summary),
@@ -381,6 +448,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_mount_view_filter_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_mount_view_filter),
                                 summary = mountViewFilterSummary,
@@ -403,6 +471,7 @@ fun SettingPagerMiuix(
                                 "forced" -> stringResource(id = R.string.feature_status_forced_summary)
                                 else -> stringResource(id = R.string.settings_shell_su_adb_only_summary)
                             }
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_shell_su_adb_only),
                                 summary = shellSuAdbOnlySummary,
@@ -410,6 +479,7 @@ fun SettingPagerMiuix(
                                 checked = uiState.isShellSuAdbOnlyEnabled,
                                 onCheckedChange = actions.onSetShellSuAdbOnlyEnabled
                             )
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_soft_reboot),
                                 summary = stringResource(id = R.string.settings_soft_reboot_summary),
@@ -432,12 +502,14 @@ fun SettingPagerMiuix(
                                 onCheckedChange = actions.onSetDefaultUmountModules
                             )
 
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.enable_web_debugging),
                                 summary = stringResource(id = R.string.enable_web_debugging_summary),
                                 checked = uiState.enableWebDebugging,
                                 onCheckedChange = actions.onSetEnableWebDebugging
                             )
+                            InsetDivider()
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_auto_jailbreak),
                                 summary = stringResource(id = R.string.settings_auto_jailbreak_summary),
@@ -481,6 +553,7 @@ fun SettingPagerMiuix(
                             onDismissRequest = { showSendLogDialog.value = false },
                             loadingDialog = loadingDialog
                         )
+                        InsetDivider()
                         val about = stringResource(id = R.string.about)
                         ArrowPreference(
                             title = about,
@@ -491,5 +564,34 @@ fun SettingPagerMiuix(
                 }
             }
         }
+    }
+}
+
+/** Indented hairline between rows of an inset grouped card. */
+@Composable
+private fun InsetDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 16.dp),
+        thickness = 0.5.dp,
+        color = colorScheme.outline.copy(alpha = 0.5f),
+    )
+}
+
+/** Red iOS-style count badge, for example for an available update. */
+@Composable
+private fun UpdateCountBadgeMiuix(count: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 22.dp)
+            .background(Color(0xFFFF3B30), CircleShape)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = count.toString(),
+            color = Color.White,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+        )
     }
 }

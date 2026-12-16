@@ -263,58 +263,160 @@ private fun StatusCard(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        val ksuActive = state.ksuVersion != null
-        val notInstalled = !ksuActive && state.kernelVersion.isGKI()
-
-        val glassBackground = LocalGlassBackground.current
-        // Over a custom background the Working card is frosted glass like
-        // the rest, not a solid accent fill; the status icon keeps the
-        // accent color.
-        val containerColor = when {
-            glassBackground && ksuActive -> MaterialTheme.colorScheme.surfaceContainer
-            ksuActive -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.errorContainer
+    val ksuActive = state.ksuVersion != null
+    val notInstalled = !ksuActive && state.kernelVersion.isGKI()
+    val glassBackground = LocalGlassBackground.current
+    // Over a custom background the Working header is frosted glass like
+    // the rest, not a solid accent fill; the status icon keeps the
+    // accent color. Without a background it keeps the normal tonal fill.
+    val containerColor = when {
+        glassBackground && ksuActive -> MaterialTheme.colorScheme.surfaceContainer
+        ksuActive -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.errorContainer
+    }
+    val contentColor = if (glassBackground && ksuActive) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.contentColorFor(containerColor)
+    }
+    val statusIcon = when {
+        ksuActive -> Icons.Rounded.CheckCircle
+        notInstalled -> Icons.Rounded.Warning
+        else -> Icons.Rounded.Block
+    }
+    val statusTitle = when {
+        ksuActive -> "${stringResource(R.string.home_working)} 🍉"
+        notInstalled -> stringResource(R.string.home_not_installed)
+        else -> stringResource(R.string.home_unsupported)
+    }
+    val workingMode = if (ksuActive) {
+        when (state.lkmMode) {
+            null -> if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) "32-BIT" else "LEGACY"
+            true -> "LKM"
+            else -> "GKI"
         }
-        val contentColor = if (glassBackground && ksuActive) {
-            MaterialTheme.colorScheme.onSurface
+    } else {
+        ""
+    }
+    val selinuxDisplay = when (state.systemInfo.selinuxStatus) {
+        "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
+        "Permissive" -> stringResource(R.string.selinux_status_permissive)
+        "Disabled" -> stringResource(R.string.selinux_status_disabled)
+        else -> stringResource(R.string.selinux_status_unknown)
+    }
+    val statusSummary = when {
+        ksuActive -> listOf(
+            stringResource(
+                R.string.home_working_version,
+                "${state.ksuVersion}-${state.kernelUAPIVersion}"
+            ),
+            workingMode,
+            "SELinux $selinuxDisplay",
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        notInstalled -> stringResource(R.string.home_click_to_install)
+        else -> stringResource(R.string.home_unsupported_reason)
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = containerColor,
+        contentColor = contentColor,
+        shape = RoundedCornerShape(28.dp),
+        border = if (glassBackground) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         } else {
-            MaterialTheme.colorScheme.contentColorFor(containerColor)
-        }
-
-        val statusIcon = when {
-            ksuActive -> Icons.Rounded.CheckCircle
-            notInstalled -> Icons.Rounded.Warning
-            else -> Icons.Rounded.Block
-        }
-        val statusTitle = when {
-            ksuActive -> "${stringResource(R.string.home_working)} 🍉"
-            notInstalled -> stringResource(R.string.home_not_installed)
-            else -> stringResource(R.string.home_unsupported)
-        }
-        val statusSummary = when {
-            ksuActive -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
-            notInstalled -> stringResource(R.string.home_click_to_install)
-            else -> stringResource(R.string.home_unsupported_reason)
-        }
-        val workingMode = if (ksuActive) {
-            when (state.lkmMode) {
-                null -> if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) "32-BIT" else "LEGACY"
-                true -> "LKM"
-                else -> "GKI"
+            null
+        },
+        onClick = {
+            if (!state.isLateLoadMode) {
+                actions.onInstallClick()
             }
-        } else ""
-
-        val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty()) {
-            {
-                StatusTag(
-                    label = workingMode,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    backgroundColor = MaterialTheme.colorScheme.primary
+        }
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (ksuActive) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        }
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    statusIcon,
+                    contentDescription = statusTitle,
+                    modifier = Modifier.size(40.dp),
+                    tint = if (ksuActive) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
                 )
             }
-        } else if (notInstalled && state.isSELinuxPermissive) {
-            {
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(
+                                if (ksuActive) Color(0xFF30D158)
+                                else MaterialTheme.colorScheme.error
+                            )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = statusTitle,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = statusSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = contentColor.copy(alpha = 0.75f),
+                )
+                if (state.showCustomLkmBadge ||
+                    (ksuActive && (state.isSafeMode || state.isLateLoadMode))
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (ksuActive && state.isSafeMode) {
+                            StatusTag(
+                                label = stringResource(id = R.string.safe_mode),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        }
+                        if (ksuActive && state.isLateLoadMode) {
+                            StatusTag(
+                                label = stringResource(id = R.string.jailbreak_mode),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
+                        }
+                        if (state.showCustomLkmBadge) {
+                            StatusTag(
+                                label = stringResource(R.string.home_lkm_custom),
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+            if (notInstalled && state.isSELinuxPermissive) {
                 Button(
                     onClick = actions.onJailbreakClick,
                     colors = ButtonDefaults.buttonColors(
@@ -324,86 +426,13 @@ private fun StatusCard(
                 ) {
                     Text(stringResource(R.string.home_jailbreak))
                 }
+            } else if (!state.isLateLoadMode) {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = contentColor.copy(alpha = 0.6f),
+                )
             }
-        } else null
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = containerColor,
-            contentColor = contentColor,
-            shape = MaterialTheme.shapes.large,
-            onClick = {
-                if (!state.isLateLoadMode) {
-                    actions.onInstallClick()
-                }
-            }
-        ) {
-            ListItem(
-                modifier = Modifier,
-                leadingContent = {
-                    Icon(
-                        statusIcon,
-                        contentDescription = statusTitle,
-                        tint = if (glassBackground && ksuActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.Unspecified
-                        },
-                    )
-                },
-                trailingContent = statusTrailing,
-                overlineContent = null,
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusSummary,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (state.showCustomLkmBadge) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(R.string.home_lkm_custom),
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            )
-                        }
-                    }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = contentColor,
-                    leadingContentColor = contentColor,
-                    trailingContentColor = contentColor,
-                    supportingContentColor = contentColor.copy(alpha = 0.7f)
-                ),
-                elevation = ListItemDefaults.elevation(),
-                content = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusTitle,
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                        if (ksuActive && state.isSafeMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.safe_mode),
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        }
-                        if (ksuActive && state.isLateLoadMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.jailbreak_mode),
-                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        }
-                    }
-                },
-            )
         }
     }
 }
@@ -526,30 +555,34 @@ private fun SupportLinks(
 ) {
     val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
 
-    SegmentedColumn(modifier = modifier.fillMaxWidth()) {
-        item {
-            SegmentedListItem(
-                onClick = { onOpenUrl("https://patreon.com/weishu") },
-                headlineContent = { Text(stringResource(R.string.home_support_title)) },
-                supportingContent = { Text(stringResource(R.string.home_support_content)) },
-                leadingContent = {
-                    Icon(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
-        }
-        item {
-            SegmentedListItem(
-                onClick = { onOpenUrl(learnMoreUrl) },
-                headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
-                supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
-                leadingContent = {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-            )
-        }
-    }
+    SegmentedColumn(
+        modifier = modifier.fillMaxWidth(),
+        insetGrouped = true,
+        content = listOf(
+            {
+                SegmentedListItem(
+                    onClick = { onOpenUrl("https://patreon.com/weishu") },
+                    headlineContent = { Text(stringResource(R.string.home_support_title)) },
+                    supportingContent = { Text(stringResource(R.string.home_support_content)) },
+                    leadingContent = {
+                        Icon(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
+                    },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                )
+            },
+            {
+                SegmentedListItem(
+                    onClick = { onOpenUrl(learnMoreUrl) },
+                    headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
+                    supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
+                    leadingContent = {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
+                    },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                )
+            },
+        )
+    )
 }
 
 @Composable
@@ -596,52 +629,60 @@ private fun InfoCard(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Tag,
-                    label = stringResource(R.string.home_manager_version),
-                    content = systemInfo.managerVersion,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.DeveloperBoard,
-                    label = stringResource(R.string.home_kernel),
-                    content = systemInfo.kernelVersion,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Smartphone,
-                    label = stringResource(R.string.home_device_model),
-                    content = systemInfo.deviceModel,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Fingerprint,
-                    label = stringResource(R.string.home_fingerprint),
-                    content = systemInfo.fingerprint,
-                )
-            }
-        }
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Security,
-                    label = stringResource(R.string.home_selinux_status),
-                    content = selinuxDisplay,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.FilterList,
-                    label = stringResource(R.string.home_seccomp_status),
-                    content = seccompDisplay,
-                )
-            }
-        }
+        SegmentedColumn(
+            modifier = Modifier.fillMaxWidth(),
+            insetGrouped = true,
+            content = listOf(
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.Tag,
+                        label = stringResource(R.string.home_manager_version),
+                        content = systemInfo.managerVersion,
+                    )
+                },
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.DeveloperBoard,
+                        label = stringResource(R.string.home_kernel),
+                        content = systemInfo.kernelVersion,
+                    )
+                },
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.Smartphone,
+                        label = stringResource(R.string.home_device_model),
+                        content = systemInfo.deviceModel,
+                    )
+                },
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.Fingerprint,
+                        label = stringResource(R.string.home_fingerprint),
+                        content = systemInfo.fingerprint,
+                    )
+                },
+            )
+        )
+        SegmentedColumn(
+            modifier = Modifier.fillMaxWidth(),
+            insetGrouped = true,
+            content = listOf(
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.Security,
+                        label = stringResource(R.string.home_selinux_status),
+                        content = selinuxDisplay,
+                    )
+                },
+                {
+                    InfoCardItem(
+                        icon = Icons.Filled.FilterList,
+                        label = stringResource(R.string.home_seccomp_status),
+                        content = seccompDisplay,
+                    )
+                },
+            )
+        )
     }
 }
 

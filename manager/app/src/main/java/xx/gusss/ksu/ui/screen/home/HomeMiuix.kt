@@ -69,6 +69,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -314,201 +315,167 @@ private fun StatusCard(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    Column {
-        when {
-            state.ksuVersion != null -> {
-                val workingState = buildString {
-                    if (state.isSafeMode) {
-                        append(" [${stringResource(id = R.string.safe_mode)}]")
-                    }
-                    if (state.isLateLoadMode) {
-                        append(" [${stringResource(id = R.string.jailbreak_mode)}]")
-                    }
-                }
-                val workingMode = when (state.lkmMode) {
-                    null -> null
-                    true -> "LKM"
-                    else -> "GKI"
-                }
-                val workingText = "${stringResource(id = R.string.home_working)}$workingState"
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val glassBackground = LocalGlassBackground.current
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.defaultColors(
-                            // Over a custom background the Working card is
-                            // frosted glass like the rest, not a solid accent
-                            // fill; the check icon keeps the accent color.
-                            color = when {
-                                glassBackground -> colorScheme.surfaceContainer
-                                isDynamicColor -> colorScheme.secondaryContainerVariant
-                                else -> colorScheme.secondaryContainer
-                            },
-                            contentColor = when {
-                                glassBackground -> colorScheme.onSurface
-                                isDynamicColor -> colorScheme.onSecondaryContainerVariant
-                                else -> colorScheme.onSurfaceContainer
-                            },
-                        ),
-                        onClick = {
-                            if (!state.isLateLoadMode) {
-                                actions.onInstallClick()
-                            }
-                        },
-                        showIndication = !state.isLateLoadMode,
-                        pressFeedbackType = PressFeedbackType.Tilt
-                    ) {
-                        Box {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .offset(27.dp, 31.dp),
-                                contentAlignment = Alignment.BottomEnd
-                            ) {
-                                Icon(
-                                    modifier = Modifier.size(110.dp),
-                                    imageVector = Icons.Rounded.CheckCircleOutline,
-                                    tint = colorScheme.primary.copy(alpha = 0.8f),
-                                    contentDescription = null
-                                )
-                            }
-                            if (workingMode != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(16.dp, 10.dp),
-                                    contentAlignment = Alignment.BottomStart,
-                                ) {
-                                    Text(
-                                        text = workingMode,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(16.dp, 14.dp),
-                                contentAlignment = Alignment.TopStart,
-                            ) {
-                                Column {
-                                    Text(
-                                        text = workingText,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(Modifier.height(1.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = stringResource(
-                                                R.string.home_working_version,
-                                                "${state.ksuVersion}-${state.kernelUAPIVersion}"
-                                            ),
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            fontSize = 15.sp,
-                                        )
-                                        if (state.showCustomLkmBadge) {
-                                            Spacer(Modifier.width(8.dp))
-                                            StatusTag(
-                                                label = stringResource(R.string.home_lkm_custom),
-                                                contentColor = if (isDynamicColor) {
-                                                    colorScheme.onTertiaryContainer
-                                                } else if (isInDarkTheme()) {
-                                                    Color(0xFFB8E8C5)
-                                                } else {
-                                                    Color(0xFF164A29)
-                                                },
-                                                backgroundColor = if (isDynamicColor) {
-                                                    colorScheme.tertiaryContainer
-                                                } else if (isInDarkTheme()) {
-                                                    Color(0xFF315D3E)
-                                                } else {
-                                                    Color(0xFFB8E8C5)
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    val ksuActive = state.ksuVersion != null
+    val notInstalled = !ksuActive && state.kernelVersion.isGKI()
+    val glassBackground = LocalGlassBackground.current
+    val workingMode = if (ksuActive) {
+        when (state.lkmMode) {
+            null -> null
+            true -> "LKM"
+            else -> "GKI"
+        }
+    } else {
+        null
+    }
+    val selinuxDisplay = when (state.systemInfo.selinuxStatus) {
+        "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
+        "Permissive" -> stringResource(R.string.selinux_status_permissive)
+        "Disabled" -> stringResource(R.string.selinux_status_disabled)
+        else -> stringResource(R.string.selinux_status_unknown)
+    }
+    val statusTitle = when {
+        ksuActive -> buildString {
+            append(stringResource(id = R.string.home_working))
+            if (state.isSafeMode) {
+                append(" [${stringResource(id = R.string.safe_mode)}]")
             }
+            if (state.isLateLoadMode) {
+                append(" [${stringResource(id = R.string.jailbreak_mode)}]")
+            }
+        }
+        notInstalled -> stringResource(R.string.home_not_installed)
+        else -> stringResource(R.string.home_unsupported)
+    }
+    val statusSummary = when {
+        ksuActive -> listOfNotNull(
+            stringResource(
+                R.string.home_working_version,
+                "${state.ksuVersion}-${state.kernelUAPIVersion}"
+            ),
+            workingMode,
+            "SELinux $selinuxDisplay",
+        ).joinToString(" · ")
+        notInstalled -> stringResource(R.string.home_click_to_install)
+        else -> stringResource(R.string.home_unsupported_reason)
+    }
 
-            state.kernelVersion.isGKI() -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!state.isLateLoadMode) {
-                                actions.onInstallClick()
-                            }
-                        },
-                        showIndication = !state.isLateLoadMode,
-                        pressFeedbackType = PressFeedbackType.Tilt
-                    ) {
-                        BasicComponent(
-                            title = stringResource(R.string.home_not_installed),
-                            summary = stringResource(R.string.home_click_to_install),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.ErrorOutline,
-                                    stringResource(R.string.home_not_installed),
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    tint = colorScheme.onBackground,
-                                )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.defaultColors(
+            // Over a custom background the Working header is frosted
+            // glass like the rest, not a solid accent fill; the status
+            // icon keeps the accent color. Without a background it
+            // keeps the normal tonal fill.
+            color = when {
+                glassBackground && ksuActive -> colorScheme.surfaceContainer
+                ksuActive && isDynamicColor -> colorScheme.secondaryContainerVariant
+                ksuActive -> colorScheme.secondaryContainer
+                isDynamicColor -> colorScheme.errorContainer
+                else -> colorScheme.surfaceContainer
+            },
+            contentColor = when {
+                glassBackground && ksuActive -> colorScheme.onSurface
+                ksuActive && isDynamicColor -> colorScheme.onSecondaryContainerVariant
+                ksuActive -> colorScheme.onSurfaceContainer
+                isDynamicColor -> colorScheme.onErrorContainer
+                else -> colorScheme.onSurface
+            },
+        ),
+        onClick = {
+            if (!state.isLateLoadMode) {
+                actions.onInstallClick()
+            }
+        },
+        showIndication = !state.isLateLoadMode,
+        pressFeedbackType = PressFeedbackType.Tilt
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (ksuActive) colorScheme.primaryContainer
+                        else colorScheme.errorContainer
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    modifier = Modifier.size(40.dp),
+                    imageVector = if (ksuActive) {
+                        Icons.Rounded.CheckCircleOutline
+                    } else {
+                        Icons.Rounded.ErrorOutline
+                    },
+                    tint = if (ksuActive) colorScheme.primary else colorScheme.error,
+                    contentDescription = statusTitle
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(
+                                if (ksuActive) Color(0xFF30D158) else colorScheme.error
+                            )
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = statusTitle,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = statusSummary,
+                        modifier = Modifier.weight(1f, fill = false),
+                        fontSize = 15.sp,
+                    )
+                    if (state.showCustomLkmBadge) {
+                        Spacer(Modifier.width(8.dp))
+                        StatusTag(
+                            label = stringResource(R.string.home_lkm_custom),
+                            contentColor = if (isDynamicColor) {
+                                colorScheme.onTertiaryContainer
+                            } else if (isInDarkTheme()) {
+                                Color(0xFFB8E8C5)
+                            } else {
+                                Color(0xFF164A29)
                             },
-                            endActions = {
-                                if (state.isSELinuxPermissive) {
-                                    TextButton(
-                                        text = stringResource(R.string.home_jailbreak),
-                                        onClick = actions.onJailbreakClick,
-                                        colors = ButtonDefaults.textButtonColorsPrimary()
-                                    )
-                                }
-                            }
+                            backgroundColor = if (isDynamicColor) {
+                                colorScheme.tertiaryContainer
+                            } else if (isInDarkTheme()) {
+                                Color(0xFF315D3E)
+                            } else {
+                                Color(0xFFB8E8C5)
+                            },
                         )
                     }
                 }
             }
-
-            else -> {
-                Card(
-                    colors = if (isDynamicColor) {
-                        CardDefaults.defaultColors(colorScheme.errorContainer, colorScheme.onErrorContainer)
-                    } else {
-                        CardDefaults.defaultColors()
-                    },
-                    onClick = {
-                        if (!state.isLateLoadMode) {
-                            actions.onInstallClick()
-                        }
-                    },
-                    showIndication = !state.isLateLoadMode,
-                    pressFeedbackType = PressFeedbackType.Tilt
-                ) {
-                    BasicComponent(
-                        title = stringResource(R.string.home_unsupported),
-                        titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
-                        summary = stringResource(R.string.home_unsupported_reason),
-                        summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
-                        startAction = {
-                            Icon(
-                                Icons.Rounded.ErrorOutline,
-                                stringResource(R.string.home_unsupported),
-                                modifier = Modifier.padding(end = 16.dp),
-                                tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
-                            )
-                        }
-                    )
-                }
+            if (notInstalled && state.isSELinuxPermissive) {
+                TextButton(
+                    text = stringResource(R.string.home_jailbreak),
+                    onClick = actions.onJailbreakClick,
+                    colors = ButtonDefaults.textButtonColorsPrimary()
+                )
+            } else if (!state.isLateLoadMode) {
+                Icon(
+                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
     }
@@ -615,6 +582,7 @@ private fun SupportLinks(
             },
             onClick = { onOpenUrl("https://patreon.com/weishu") },
         )
+        HomeInsetDivider(startPadding = 16.dp)
         ArrowPreference(
             title = stringResource(R.string.home_learn_kernelsu),
             summary = stringResource(R.string.home_click_to_learn_kernelsu),
@@ -641,7 +609,7 @@ private fun InfoCard(
         icon: ImageVector,
         title: String,
         content: String,
-        bottomPadding: Dp = 24.dp
+        bottomPadding: Dp = 12.dp
     ) {
         Row(
             modifier = Modifier
@@ -699,16 +667,19 @@ private fun InfoCard(
                     title = stringResource(R.string.home_manager_version),
                     content = systemInfo.managerVersion,
                 )
+                HomeInsetDivider()
                 InfoText(
                     icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
                     title = stringResource(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
+                HomeInsetDivider()
                 InfoText(
                     icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
                     title = stringResource(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
+                HomeInsetDivider()
                 InfoText(
                     icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
                     title = stringResource(R.string.home_fingerprint),
@@ -724,6 +695,7 @@ private fun InfoCard(
                     title = stringResource(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
+                HomeInsetDivider()
                 InfoText(
                     icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
                     title = stringResource(R.string.home_seccomp_status),
@@ -868,3 +840,13 @@ private fun previewHomeScreenState(
     kernelUAPIVersion = 1,
     managerUAPIVersion = 1,
 )
+
+/** Indented hairline between rows of an inset grouped card. */
+@Composable
+private fun HomeInsetDivider(startPadding: Dp = 36.dp) {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = startPadding, bottom = 12.dp),
+        thickness = 0.5.dp,
+        color = colorScheme.outline.copy(alpha = 0.5f),
+    )
+}

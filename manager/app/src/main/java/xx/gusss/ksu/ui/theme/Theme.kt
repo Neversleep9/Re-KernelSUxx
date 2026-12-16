@@ -120,20 +120,26 @@ fun KernelSUTheme(
     appSettings: AppSettings = ThemeController.getAppSettings(),
     uiMode: UiMode = LocalUiMode.current,
     glassBackground: Boolean = false,
+    glassOpacity: Float = GLASS_OPACITY_DEFAULT,
     content: @Composable () -> Unit
 ) {
 
-    CompositionLocalProvider(LocalGlassBackground provides glassBackground) {
+    CompositionLocalProvider(
+        LocalGlassBackground provides glassBackground,
+        LocalGlassOpacity provides glassOpacity,
+    ) {
         when (uiMode) {
             UiMode.Miuix -> MiuixKernelSUTheme(
                 appSettings = appSettings,
                 glassBackground = glassBackground,
+                glassOpacity = glassOpacity,
                 content = content
             )
 
             UiMode.Material -> MaterialKernelSUTheme(
                 appSettings = appSettings,
                 glassBackground = glassBackground,
+                glassOpacity = glassOpacity,
                 content = content
             )
         }
@@ -154,6 +160,9 @@ val LocalColorMode = staticCompositionLocalOf { 0 }
 
 /** True while a custom background image is set and glass surfaces apply. */
 val LocalGlassBackground = staticCompositionLocalOf { false }
+
+/** Card glass alpha chosen in Settings; only used with a background. */
+val LocalGlassOpacity = staticCompositionLocalOf { GLASS_OPACITY_DEFAULT }
 
 val LocalEnableBlur = staticCompositionLocalOf { false }
 

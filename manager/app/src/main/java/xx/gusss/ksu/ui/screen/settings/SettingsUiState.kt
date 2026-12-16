@@ -28,6 +28,10 @@ data class SettingsUiState(
     val customBackgroundVersion: Long = 0L,
     val customBackgroundBlur: Float = 18f,
     val customBackgroundDim: Float = 0.32f,
+    val customBackgroundGlassOpacity: Float = 0.42f,
+    // Update badges, fed from the Home/Module update-check state.
+    val managerUpdateAvailable: Boolean = false,
+    val moduleUpdateCount: Int = 0,
     val enableWebDebugging: Boolean = false,
 
     // Su Compat
@@ -103,4 +107,5 @@ data class SettingsScreenActions(
     val onRemoveCustomBackground: () -> Unit,
     val onSetCustomBackgroundBlur: (Float) -> Unit,
     val onSetCustomBackgroundDim: (Float) -> Unit,
+    val onSetCustomBackgroundGlassOpacity: (Float) -> Unit,
 )

@@ -20,6 +20,9 @@ import xx.gusss.ksu.ksuApp
 import xx.gusss.ksu.ui.component.background.CustomBackground
 import xx.gusss.ksu.ui.screen.settings.SettingsUiState
 import xx.gusss.ksu.ui.theme.ColorMode
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_DEFAULT
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MAX
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MIN
 
 class SettingsViewModel(
     private val repo: SettingsRepository = SettingsRepositoryImpl()
@@ -121,6 +124,7 @@ class SettingsViewModel(
                     customBackgroundVersion = repo.customBackgroundVersion,
                     customBackgroundBlur = repo.customBackgroundBlur,
                     customBackgroundDim = repo.customBackgroundDim,
+                    customBackgroundGlassOpacity = repo.customBackgroundGlassOpacity,
                     enableWebDebugging = enableWebDebugging,
                     colorStyle = colorStyle,
                     colorSpec = colorSpec,
@@ -298,6 +302,7 @@ class SettingsViewModel(
                     // Replacing an image keeps the user's slider values.
                     repo.customBackgroundBlur = CustomBackground.DEFAULT_BLUR
                     repo.customBackgroundDim = CustomBackground.DEFAULT_DIM
+                    repo.customBackgroundGlassOpacity = GLASS_OPACITY_DEFAULT
                 }
                 repo.customBackgroundAccent = accent
                 // Timestamp doubles as a cache-busting version for the
@@ -309,6 +314,7 @@ class SettingsViewModel(
                         customBackgroundVersion = version,
                         customBackgroundBlur = repo.customBackgroundBlur,
                         customBackgroundDim = repo.customBackgroundDim,
+                        customBackgroundGlassOpacity = repo.customBackgroundGlassOpacity,
                     )
                 }
             } else {
@@ -336,6 +342,12 @@ class SettingsViewModel(
         val value = dim.coerceIn(0f, CustomBackground.MAX_DIM)
         repo.customBackgroundDim = value
         _uiState.update { it.copy(customBackgroundDim = value) }
+    }
+
+    fun setCustomBackgroundGlassOpacity(opacity: Float) {
+        val value = opacity.coerceIn(GLASS_OPACITY_MIN, GLASS_OPACITY_MAX)
+        repo.customBackgroundGlassOpacity = value
+        _uiState.update { it.copy(customBackgroundGlassOpacity = value) }
     }
 
     fun setEnableWebDebugging(enabled: Boolean) {

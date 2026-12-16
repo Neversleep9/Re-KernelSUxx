@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -67,6 +66,7 @@ import xx.gusss.ksu.ui.component.background.CustomBackground
 import xx.gusss.ksu.ui.component.background.CustomBackgroundThumbnail
 import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundPicker
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
+import xx.gusss.ksu.ui.component.material.IosSlider
 import xx.gusss.ksu.ui.component.material.SegmentedColumn
 import xx.gusss.ksu.ui.component.material.SegmentedDropdownItem
 import xx.gusss.ksu.ui.component.material.SegmentedItemContainer
@@ -76,6 +76,8 @@ import xx.gusss.ksu.ui.component.material.SendLogBottomSheet
 import xx.gusss.ksu.ui.component.material.SnackBarHost
 import xx.gusss.ksu.ui.component.material.expressiveTopAppBarColors
 import xx.gusss.ksu.ui.component.uninstalldialog.UninstallDialog
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MAX
+import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MIN
 
 /**
  * @author weishu
@@ -115,6 +117,7 @@ fun SettingPagerMaterial(
             KsuIsValid {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
                     content = listOf(
                         {
                             SegmentedSwitchItem(
@@ -122,6 +125,7 @@ fun SettingPagerMaterial(
                                 title = stringResource(id = R.string.settings_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkUpdate,
+                                badgeCount = if (uiState.managerUpdateAvailable) 1 else 0,
                                 onCheckedChange = actions.onSetCheckUpdate
                             )
                         },
@@ -131,6 +135,7 @@ fun SettingPagerMaterial(
                                 title = stringResource(id = R.string.settings_module_check_update),
                                 summary = stringResource(id = R.string.settings_check_update_summary),
                                 checked = uiState.checkModuleUpdate,
+                                badgeCount = uiState.moduleUpdateCount,
                                 onCheckedChange = actions.onSetCheckModuleUpdate
                             )
                         }
@@ -140,6 +145,7 @@ fun SettingPagerMaterial(
 
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                insetGrouped = true,
                 content = buildList {
                     add {
                         SegmentedDropdownItem(
@@ -170,6 +176,7 @@ fun SettingPagerMaterial(
 
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                insetGrouped = true,
                 content = buildList {
                     add {
                         SegmentedListItem(
@@ -231,7 +238,7 @@ fun SettingPagerMaterial(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Slider(
+                                    IosSlider(
                                         value = blurValue,
                                         onValueChange = {
                                             blurValue = it
@@ -269,7 +276,7 @@ fun SettingPagerMaterial(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Slider(
+                                    IosSlider(
                                         value = dimValue,
                                         onValueChange = {
                                             dimValue = it
@@ -279,6 +286,44 @@ fun SettingPagerMaterial(
                                             actions.onSetCustomBackgroundDim(dimValue)
                                         },
                                         valueRange = 0f..CustomBackground.MAX_DIM,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                        add {
+                            var glassValue by remember(uiState.customBackgroundGlassOpacity) {
+                                mutableFloatStateOf(uiState.customBackgroundGlassOpacity)
+                            }
+                            SegmentedItemContainer {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.settings_background_glass_opacity),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "${(glassValue * 100).toInt()}%",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IosSlider(
+                                        value = glassValue,
+                                        onValueChange = {
+                                            glassValue = it
+                                            actions.onSetCustomBackgroundGlassOpacity(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundGlassOpacity(glassValue)
+                                        },
+                                        valueRange = GLASS_OPACITY_MIN..GLASS_OPACITY_MAX,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -306,6 +351,7 @@ fun SettingPagerMaterial(
             KsuIsValid {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
                     content = listOf {
                         SegmentedListItem(
                             onClick = actions.onOpenProfileTemplate,
@@ -332,6 +378,7 @@ fun SettingPagerMaterial(
 
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
                     content = listOf(
                         {
                             val suSummary = when (uiState.suCompatStatus) {
@@ -482,6 +529,7 @@ fun SettingPagerMaterial(
 
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
                     content = listOf(
                         {
                             SegmentedSwitchItem(
@@ -519,6 +567,7 @@ fun SettingPagerMaterial(
             if (uiState.isLkmMode || uiState.isLateLoadMode) {
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
                     content = listOf(
                         {
                             val uninstall = stringResource(id = R.string.settings_uninstall)
@@ -534,6 +583,7 @@ fun SettingPagerMaterial(
 
             SegmentedColumn(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                insetGrouped = true,
                 content = listOf(
                     {
                         SegmentedListItem(

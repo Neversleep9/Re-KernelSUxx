@@ -54,11 +54,9 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -94,6 +92,7 @@ import kotlinx.coroutines.withContext
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.component.bottombar.useNavigationRail
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
+import xx.gusss.ksu.ui.component.material.IosSlider
 import xx.gusss.ksu.ui.component.material.ExpressiveToggleButton
 import xx.gusss.ksu.ui.component.material.SegmentedColumn
 import xx.gusss.ksu.ui.component.material.SegmentedDropdownItem
@@ -362,10 +361,9 @@ fun ColorPaletteScreenMaterial(
 
             item {
                 TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    val sliderState = rememberSliderState(
-                        value = uiState.pageScale,
-                        trackRange = 0.8f..1.1f
-                    )
+                    var sliderValue by remember(uiState.pageScale) {
+                        mutableStateOf(uiState.pageScale)
+                    }
 
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -396,16 +394,17 @@ fun ColorPaletteScreenMaterial(
                                 )
                             }
                             Text(
-                                text = "${(sliderState.value * 100).toInt()}%",
+                                text = "${(sliderValue * 100).toInt()}%",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        Slider(
-                            state = sliderState,
-                            onValueChange = { sliderState.value = it },
-                            onValueChangeFinished = { actions.onSetPageScale(sliderState.value) },
+                        IosSlider(
+                            value = sliderValue,
+                            onValueChange = { sliderValue = it },
+                            onValueChangeFinished = { actions.onSetPageScale(sliderValue) },
+                            valueRange = 0.8f..1.1f,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -414,11 +413,9 @@ fun ColorPaletteScreenMaterial(
 
             item {
                 TonalCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    val sliderState = rememberSliderState(
-                        value = uiState.moduleDescriptionMaxLines.toFloat(),
-                        steps = 3,
-                        trackRange = 1f..5f
-                    )
+                    var sliderValue by remember(uiState.moduleDescriptionMaxLines) {
+                        mutableStateOf(uiState.moduleDescriptionMaxLines.toFloat())
+                    }
 
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -449,18 +446,20 @@ fun ColorPaletteScreenMaterial(
                                 )
                             }
                             Text(
-                                text = "${sliderState.value.roundToInt()} " + stringResource(R.string.unit_lines),
+                                text = "${sliderValue.roundToInt()} " + stringResource(R.string.unit_lines),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        Slider(
-                            state = sliderState,
-                            onValueChange = { sliderState.value = it },
+                        IosSlider(
+                            value = sliderValue,
+                            onValueChange = { sliderValue = it },
                             onValueChangeFinished = {
-                                actions.onSetModuleDescriptionMaxLines(sliderState.value.roundToInt())
+                                actions.onSetModuleDescriptionMaxLines(sliderValue.roundToInt())
                             },
+                            valueRange = 1f..5f,
+                            steps = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

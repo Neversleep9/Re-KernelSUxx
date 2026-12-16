@@ -254,6 +254,7 @@
     <string name="settings_background_remove">Hapus latar belakang</string>
     <string name="settings_background_blur">Blur latar belakang</string>
     <string name="settings_background_dim">Opasitas lapisan</string>
+    <string name="settings_background_glass_opacity">Opasitas kaca</string>
     <string name="settings_background_import_failed">Gambar tidak dapat diimpor</string>
     <string name="home_summary_modules">Modul</string>
     <string name="settings_theme_mode_system">Sistem</string>
