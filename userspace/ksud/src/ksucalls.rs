@@ -357,7 +357,11 @@ pub fn get_uid_policy_event_fd(generation: u64) -> Result<RawFd> {
     ksuctl(ksu_uapi::KSU_IOCTL_GET_UID_POLICY_EVENT_FD, &raw mut cmd)
 }
 
-/// Get mark status for a process (pid=0 returns total marked count)
+/// Get the legacy mark proxy result for a process. On kernels without
+/// tracepoint process marking this is not a real mark: without SUSFS
+/// it is 1 iff the pid has seccomp disabled; with SUSFS it is 1 iff
+/// the current process is not umounted and pid is ignored. pid must
+/// be > 0; there is no total-count form.
 pub fn mark_get(pid: i32) -> Result<u32> {
     let mut cmd = ksu_uapi::ksu_manage_mark_cmd {
         operation: ksu_uapi::KSU_MARK_GET,
@@ -368,7 +372,9 @@ pub fn mark_get(pid: i32) -> Result<u32> {
     Ok(cmd.result)
 }
 
-/// Mark a process (pid=0 marks all processes)
+/// Mark a process (pid=0 marks all processes where supported).
+/// Kernels without tracepoint process marking return an error
+/// (-EOPNOTSUPP) and mark nothing.
 pub fn mark_set(pid: i32) -> Result<()> {
     let mut cmd = ksu_uapi::ksu_manage_mark_cmd {
         operation: ksu_uapi::KSU_MARK_MARK,
@@ -379,7 +385,9 @@ pub fn mark_set(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Unmark a process (pid=0 unmarks all processes)
+/// Unmark a process (pid=0 unmarks all processes where supported).
+/// Kernels without tracepoint process marking return an error
+/// (-EOPNOTSUPP) and unmark nothing.
 pub fn mark_unset(pid: i32) -> Result<()> {
     let mut cmd = ksu_uapi::ksu_manage_mark_cmd {
         operation: ksu_uapi::KSU_MARK_UNMARK,
@@ -390,7 +398,8 @@ pub fn mark_unset(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Refresh mark for all running processes
+/// Refresh mark for all running processes. Kernels without tracepoint
+/// process marking return an error (-EOPNOTSUPP).
 pub fn mark_refresh() -> Result<()> {
     let mut cmd = ksu_uapi::ksu_manage_mark_cmd {
         operation: ksu_uapi::KSU_MARK_REFRESH,

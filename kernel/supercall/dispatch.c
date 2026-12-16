@@ -456,19 +456,22 @@ static int do_get_wrapper_fd(void __user *arg) {
 	return ksu_install_file_wrapper(cmd.fd);
 }
 
-// Get task mark status
-// Returns: 1 if marked, 0 if not marked, -ESRCH if task not found
-/* BRICKPORT: on this one we return 1 if seccomp is disabled and 0 if enabled */
-static int ksu_get_task_mark(pid_t pid)
+/*
+ * Legacy proxy for KSU_MARK_GET; alpha has no tracepoint process
+ * marking, so there is no real mark to report. Without
+ * CONFIG_KSU_SUSFS the result is 1 iff the target pid has seccomp
+ * disabled, 0 otherwise, and -ESRCH if the task is not found.
+ */
+static int ksu_get_task_mark_proxy(pid_t pid)
 {
 	struct task_struct *task;
-	int ret = -ESRCH;
+	int ret;
 
 	rcu_read_lock();
 	task = find_task_by_vpid(pid);
 	if (!task) {
 		rcu_read_unlock();
-		return ret;	
+		return -ESRCH;
 	}
 
 	ret = !task->seccomp.mode;
@@ -488,44 +491,40 @@ static int do_manage_mark(void __user *arg)
 	}
 
 	switch (cmd.operation) {
-		case KSU_MARK_GET: {
+	case KSU_MARK_GET:
 #ifndef CONFIG_KSU_SUSFS
-			// on this one, we return seccomp status of a pid instead
-			// at the very least we have partial featureset
-			ret = ksu_get_task_mark(cmd.pid);
-			if (ret < 0) {
-			    pr_err("manage_mark: get failed for pid %d: %d\n", cmd.pid, ret);
-			    return ret;
-			}
-			cmd.result = (u32)ret;
-			break;
+		ret = ksu_get_task_mark_proxy(cmd.pid);
+		if (ret < 0) {
+			pr_err("manage_mark: get failed for pid %d: %d\n",
+			       cmd.pid, ret);
+			return ret;
+		}
 #else
-if (susfs_is_current_proc_umounted()) {
-            ret = 0; // SYSCALL_TRACEPOINT is NOT flagged
-        } else {
-            ret = 1; // SYSCALL_TRACEPOINT is flagged
-        }
-        pr_info("manage_mark: ret for pid %d: %d\n", cmd.pid, ret);
-        cmd.result = (u32)ret;
-        break;
-#endif // #ifndef CONFIG_KSU_SUSFS
-		}
-#if 0 // TODO: revisit this sometime
-		case KSU_MARK_MARK: { break; }
-		case KSU_MARK_UNMARK: { break; }
-		case KSU_MARK_REFRESH: { break; }
+		/*
+		 * Legacy proxy: result reflects whether the current
+		 * process is umounted, and the requested pid is ignored.
+		 */
+		ret = !susfs_is_current_proc_umounted();
 #endif
-		default: {
-			pr_err("manage_mark: invalid operation %u\n", cmd.operation);
-			return -EINVAL;
-		}
+		cmd.result = (u32)ret;
+		break;
+	case KSU_MARK_MARK:
+	case KSU_MARK_UNMARK:
+	case KSU_MARK_REFRESH:
+		/*
+		 * Alpha has no tracepoint process-marking mechanism,
+		 * so there is nothing to mark, unmark or refresh.
+		 */
+		return -EOPNOTSUPP;
+	default:
+		pr_err("manage_mark: invalid operation %u\n", cmd.operation);
+		return -EINVAL;
 	}
 
 	if (copy_to_user(arg, &cmd, sizeof(cmd))) {
 		pr_err("manage_mark: copy_to_user failed\n");
 		return -EFAULT;
 	}
-
 
 	return 0;
 }

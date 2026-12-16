@@ -143,16 +143,25 @@ struct ksu_get_wrapper_fd_cmd {
 	__u32 flags; /* Input: flags of userspace fd */
 };
 
+/*
+ * Process marking is a legacy interface: kernels without a tracepoint
+ * process-marking mechanism (including this one) return -EOPNOTSUPP
+ * for KSU_MARK_MARK, KSU_MARK_UNMARK and KSU_MARK_REFRESH.
+ * KSU_MARK_GET is a legacy proxy, not a real mark: without
+ * CONFIG_KSU_SUSFS result is 1 iff the target pid has seccomp
+ * disabled; with CONFIG_KSU_SUSFS result is 1 iff the current process
+ * is not umounted, and pid is ignored.
+ */
 struct ksu_manage_mark_cmd {
 	__u32 operation; /* Input: KSU_MARK_* */
-	__s32 pid; /* Input: target pid (0 for all processes) */
-	__u32 result; /* Output: for get operation - mark status or reg_count */
+	__s32 pid; /* Input: target pid for KSU_MARK_GET */
+	__u32 result; /* Output: legacy proxy result for KSU_MARK_GET */
 };
 
 #define KSU_MARK_GET 1
-#define KSU_MARK_MARK 2
-#define KSU_MARK_UNMARK 3
-#define KSU_MARK_REFRESH 4
+#define KSU_MARK_MARK 2 /* unsupported here: -EOPNOTSUPP */
+#define KSU_MARK_UNMARK 3 /* unsupported here: -EOPNOTSUPP */
+#define KSU_MARK_REFRESH 4 /* unsupported here: -EOPNOTSUPP */
 
 struct ksu_nuke_ext4_sysfs_cmd {
 	__aligned_u64 arg; /* Input: mnt pointer */

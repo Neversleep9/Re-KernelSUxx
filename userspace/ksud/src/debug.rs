@@ -81,22 +81,24 @@ pub fn insmod(module: &Path, params: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// Get mark status for a process
+/// Get the legacy mark proxy result for a process. Kernels without
+/// tracepoint process marking have no real mark to report: the result
+/// only reflects a proxy (seccomp state of the pid, or the current
+/// process's umount state with SUSFS), not an actual mark.
 pub fn mark_get(pid: i32) -> Result<()> {
-    let result = ksucalls::mark_get(pid)?;
-    if pid == 0 {
-        bail!("Please specify a pid to get its mark status");
+    if pid <= 0 {
+        bail!("Please specify a pid > 0 to get its legacy mark proxy result");
     }
-    println!(
-        "Process {pid} mark status: {}",
-        if result != 0 { "marked" } else { "unmarked" }
-    );
+    let result = ksucalls::mark_get(pid)?;
+    println!("Process {pid} legacy mark proxy result: {result}");
     Ok(())
 }
 
-/// Mark a process
+/// Mark a process. Unsupported on kernels without tracepoint process
+/// marking, which return an error for this operation.
 pub fn mark_set(pid: i32) -> Result<()> {
-    ksucalls::mark_set(pid)?;
+    ksucalls::mark_set(pid)
+        .context("mark unsupported: this kernel has no tracepoint process-marking mechanism")?;
     if pid == 0 {
         println!("All processes marked successfully");
     } else {
@@ -105,9 +107,11 @@ pub fn mark_set(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Unmark a process
+/// Unmark a process. Unsupported on kernels without tracepoint
+/// process marking, which return an error for this operation.
 pub fn mark_unset(pid: i32) -> Result<()> {
-    ksucalls::mark_unset(pid)?;
+    ksucalls::mark_unset(pid)
+        .context("unmark unsupported: this kernel has no tracepoint process-marking mechanism")?;
     if pid == 0 {
         println!("All processes unmarked successfully");
     } else {
@@ -116,9 +120,11 @@ pub fn mark_unset(pid: i32) -> Result<()> {
     Ok(())
 }
 
-/// Refresh mark for all running processes
+/// Refresh mark for all running processes. Unsupported on kernels
+/// without tracepoint process marking, which return an error.
 pub fn mark_refresh() -> Result<()> {
-    ksucalls::mark_refresh()?;
+    ksucalls::mark_refresh()
+        .context("refresh unsupported: this kernel has no tracepoint process-marking mechanism")?;
     println!("Refreshed mark for all running processes");
     Ok(())
 }

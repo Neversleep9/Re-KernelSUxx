@@ -243,7 +243,7 @@ enum Debug {
         path: PathBuf,
     },
 
-    /// Process mark management
+    /// Process mark management (legacy; mark/unmark/refresh unsupported on kernels without tracepoint marking)
     Mark {
         #[command(subcommand)]
         command: MarkCommand,
@@ -261,28 +261,28 @@ enum Debug {
 
 #[derive(clap::Subcommand, Debug)]
 enum MarkCommand {
-    /// Get mark status for a process (or all)
+    /// Get legacy mark proxy result for a process
     Get {
-        /// target pid (0 for total count)
+        /// target pid (must be > 0)
         #[arg(default_value = "0")]
         pid: i32,
     },
 
-    /// Mark a process
+    /// Mark a process (unsupported on kernels without tracepoint marking)
     Mark {
-        /// target pid (0 for all processes)
+        /// target pid (0 for all processes, where supported)
         #[arg(default_value = "0")]
         pid: i32,
     },
 
-    /// Unmark a process
+    /// Unmark a process (unsupported on kernels without tracepoint marking)
     Unmark {
-        /// target pid (0 for all processes)
+        /// target pid (0 for all processes, where supported)
         #[arg(default_value = "0")]
         pid: i32,
     },
 
-    /// Refresh mark for all running processes
+    /// Refresh mark for all running processes (unsupported on kernels without tracepoint marking)
     Refresh,
 }
 
