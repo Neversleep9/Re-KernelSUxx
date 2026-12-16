@@ -22,6 +22,7 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 @Composable
 fun MiuixKernelSUTheme(
     appSettings: AppSettings,
+    glassBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -41,7 +42,8 @@ fun MiuixKernelSUTheme(
             }
             val colors = MiuixTheme.colorScheme
             val pureBlack = appSettings.miuixPureBlack && appSettings.colorMode.isMonet && darkTheme
-            MiuixTheme(colors = if (pureBlack) colors.withPureBlackBackground() else colors) {
+            val themedColors = if (pureBlack) colors.withPureBlackBackground() else colors
+            MiuixTheme(colors = if (glassBackground) themedColors.withGlassSurfaces() else themedColors) {
                 MonetColorsProvider.UpdateCss()
                 content()
             }

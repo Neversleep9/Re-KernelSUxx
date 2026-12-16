@@ -6,14 +6,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -24,6 +30,9 @@ import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.component.KsuIsValid
+import xx.gusss.ksu.ui.component.background.CustomBackground
+import xx.gusss.ksu.ui.component.background.CustomBackgroundThumbnail
+import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundPicker
 import xx.gusss.ksu.ui.component.bottombar.LocalRailCenterObstructionStart
 import xx.gusss.ksu.ui.component.bottombar.LocalRailTitleAlpha
 import xx.gusss.ksu.ui.component.bottombar.miuixPageHorizontalInsets
@@ -36,10 +45,14 @@ import xx.gusss.ksu.ui.util.LocalPageBackdrop
 import xx.gusss.ksu.ui.util.overScrollTopAppBar
 import xx.gusss.ksu.ui.util.rememberBlurBackdrop
 import xx.gusss.ksu.ui.util.shouldShowSplitPane
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
@@ -64,6 +77,7 @@ fun SettingPagerMiuix(
     val loadingDialog = rememberLoadingDialog()
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     val showSendLogDialog = rememberSaveable { mutableStateOf(false) }
+    val pickBackground = rememberCustomBackgroundPicker(actions.onImportCustomBackground)
 
     Scaffold(
         topBar = {
@@ -134,6 +148,99 @@ fun SettingPagerMiuix(
                             summary = stringResource(id = R.string.settings_theme_summary),
                             onClick = actions.onOpenTheme
                         )
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(id = R.string.settings_background),
+                            summary = stringResource(
+                                id = if (uiState.customBackgroundVersion != 0L) {
+                                    R.string.settings_background_change
+                                } else {
+                                    R.string.settings_background_summary
+                                }
+                            ),
+                            startAction = {
+                                if (uiState.customBackgroundVersion != 0L) {
+                                    CustomBackgroundThumbnail(
+                                        version = uiState.customBackgroundVersion,
+                                        modifier = Modifier
+                                            .padding(end = 10.dp)
+                                            .size(48.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.Wallpaper,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(id = R.string.settings_background),
+                                        tint = colorScheme.onBackground
+                                    )
+                                }
+                            },
+                            onClick = pickBackground
+                        )
+                        if (uiState.customBackgroundVersion != 0L) {
+                            var blurValue by remember(uiState.customBackgroundBlur) {
+                                mutableFloatStateOf(uiState.customBackgroundBlur)
+                            }
+                            BasicComponent(
+                                title = stringResource(id = R.string.settings_background_blur),
+                                endActions = {
+                                    Text(
+                                        text = "${(blurValue / CustomBackground.MAX_BLUR * 100).toInt()}%",
+                                        color = colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                bottomAction = {
+                                    Slider(
+                                        value = blurValue,
+                                        onValueChange = {
+                                            blurValue = it
+                                            actions.onSetCustomBackgroundBlur(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundBlur(blurValue)
+                                        },
+                                        valueRange = 0f..CustomBackground.MAX_BLUR,
+                                        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                    )
+                                },
+                            )
+                            var dimValue by remember(uiState.customBackgroundDim) {
+                                mutableFloatStateOf(uiState.customBackgroundDim)
+                            }
+                            BasicComponent(
+                                title = stringResource(id = R.string.settings_background_dim),
+                                endActions = {
+                                    Text(
+                                        text = "${(dimValue * 100).toInt()}%",
+                                        color = colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                bottomAction = {
+                                    Slider(
+                                        value = dimValue,
+                                        onValueChange = {
+                                            dimValue = it
+                                            actions.onSetCustomBackgroundDim(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundDim(dimValue)
+                                        },
+                                        valueRange = 0f..CustomBackground.MAX_DIM,
+                                        hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                    )
+                                },
+                            )
+                            ArrowPreference(
+                                title = stringResource(id = R.string.settings_background_remove),
+                                onClick = actions.onRemoveCustomBackground
+                            )
+                        }
                     }
 
                     KsuIsValid {

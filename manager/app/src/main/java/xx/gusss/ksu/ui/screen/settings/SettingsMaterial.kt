@@ -1,13 +1,16 @@
 package xx.gusss.ksu.ui.screen.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,8 +36,11 @@ import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,10 +48,12 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -55,9 +63,13 @@ import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.component.KsuIsValid
+import xx.gusss.ksu.ui.component.background.CustomBackground
+import xx.gusss.ksu.ui.component.background.CustomBackgroundThumbnail
+import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundPicker
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
 import xx.gusss.ksu.ui.component.material.SegmentedColumn
 import xx.gusss.ksu.ui.component.material.SegmentedDropdownItem
+import xx.gusss.ksu.ui.component.material.SegmentedItemContainer
 import xx.gusss.ksu.ui.component.material.SegmentedListItem
 import xx.gusss.ksu.ui.component.material.SegmentedSwitchItem
 import xx.gusss.ksu.ui.component.material.SendLogBottomSheet
@@ -77,6 +89,7 @@ fun SettingPagerMaterial(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val snackBarHost = remember { SnackbarHostState() }
+    val pickBackground = rememberCustomBackgroundPicker(actions.onImportCustomBackground)
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
 
@@ -151,6 +164,140 @@ fun SettingPagerMaterial(
                                 )
                             }
                         )
+                    }
+                }
+            )
+
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                content = buildList {
+                    add {
+                        SegmentedListItem(
+                            onClick = pickBackground,
+                            headlineContent = { Text(stringResource(id = R.string.settings_background)) },
+                            supportingContent = {
+                                Text(
+                                    stringResource(
+                                        id = if (uiState.customBackgroundVersion != 0L) {
+                                            R.string.settings_background_change
+                                        } else {
+                                            R.string.settings_background_summary
+                                        }
+                                    )
+                                )
+                            },
+                            leadingContent = {
+                                if (uiState.customBackgroundVersion != 0L) {
+                                    CustomBackgroundThumbnail(
+                                        version = uiState.customBackgroundVersion,
+                                        modifier = Modifier.size(48.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Filled.Wallpaper,
+                                        stringResource(id = R.string.settings_background)
+                                    )
+                                }
+                            },
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    null
+                                )
+                            }
+                        )
+                    }
+                    if (uiState.customBackgroundVersion != 0L) {
+                        add {
+                            var blurValue by remember(uiState.customBackgroundBlur) {
+                                mutableFloatStateOf(uiState.customBackgroundBlur)
+                            }
+                            SegmentedItemContainer {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.settings_background_blur),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "${(blurValue / CustomBackground.MAX_BLUR * 100).toInt()}%",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Slider(
+                                        value = blurValue,
+                                        onValueChange = {
+                                            blurValue = it
+                                            actions.onSetCustomBackgroundBlur(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundBlur(blurValue)
+                                        },
+                                        valueRange = 0f..CustomBackground.MAX_BLUR,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                        add {
+                            var dimValue by remember(uiState.customBackgroundDim) {
+                                mutableFloatStateOf(uiState.customBackgroundDim)
+                            }
+                            SegmentedItemContainer {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(id = R.string.settings_background_dim),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "${(dimValue * 100).toInt()}%",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Slider(
+                                        value = dimValue,
+                                        onValueChange = {
+                                            dimValue = it
+                                            actions.onSetCustomBackgroundDim(it)
+                                        },
+                                        onValueChangeFinished = {
+                                            actions.onSetCustomBackgroundDim(dimValue)
+                                        },
+                                        valueRange = 0f..CustomBackground.MAX_DIM,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                        add {
+                            SegmentedListItem(
+                                onClick = actions.onRemoveCustomBackground,
+                                headlineContent = {
+                                    Text(stringResource(id = R.string.settings_background_remove))
+                                },
+                                leadingContent = {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        stringResource(id = R.string.settings_background_remove)
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             )

@@ -246,6 +246,13 @@
     <string name="group_contains_apps">Berisi %d aplikasi</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_summary">Pilih mode tema aplikasi</string>
+    <string name="settings_background">Latar belakang kustom</string>
+    <string name="settings_background_summary">Gunakan gambar sendiri di belakang antarmuka, dengan kartu kaca di atasnya.</string>
+    <string name="settings_background_change">Ganti gambar</string>
+    <string name="settings_background_remove">Hapus latar belakang</string>
+    <string name="settings_background_blur">Blur latar belakang</string>
+    <string name="settings_background_dim">Opasitas lapisan</string>
+    <string name="settings_background_import_failed">Gambar tidak dapat diimpor</string>
     <string name="settings_theme_mode_system">Sistem</string>
     <string name="settings_theme_mode_light">Terang</string>
     <string name="settings_theme_mode_dark">Gelap</string>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +70,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
+import xx.gusss.ksu.ui.component.background.CustomBackgroundLayer
+import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundBitmap
 import xx.gusss.ksu.ui.component.bottombar.BottomBar
 import xx.gusss.ksu.ui.component.bottombar.MainPagerState
 import xx.gusss.ksu.ui.component.bottombar.NavigationBadgeState
@@ -160,6 +164,11 @@ class MainActivity : ComponentActivity() {
             val appSettings = uiState.appSettings
             val uiMode = uiState.uiMode
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
+            val backgroundBitmap = rememberCustomBackgroundBitmap(
+                version = uiState.customBackgroundVersion,
+                blur = uiState.customBackgroundBlur,
+                onInvalid = viewModel::clearCustomBackground,
+            )
 
             DisposableEffect(darkMode) {
                 enableEdgeToEdge(
@@ -203,7 +212,7 @@ class MainActivity : ComponentActivity() {
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,
             ) {
-                KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
+                KernelSUTheme(appSettings = appSettings, uiMode = uiMode, glassBackground = backgroundBitmap != null) {
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
                             NavSwipeDirection.RightToLeft
@@ -291,11 +300,22 @@ class MainActivity : ComponentActivity() {
                     }
 
                     when (uiMode) {
-                        UiMode.Material -> androidx.compose.material3.Scaffold(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        ) {
-                            IntentDispatcher(intentChannel = intentChannel)
-                            navDisplay()
+                        UiMode.Material -> Box(modifier = Modifier.fillMaxSize()) {
+                            CustomBackgroundLayer(
+                                bitmap = backgroundBitmap,
+                                dim = uiState.customBackgroundDim,
+                                darkTheme = darkMode,
+                            )
+                            androidx.compose.material3.Scaffold(
+                                containerColor = if (backgroundBitmap != null) {
+                                    Color.Transparent
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                }
+                            ) {
+                                IntentDispatcher(intentChannel = intentChannel)
+                                navDisplay()
+                            }
                         }
 
                         UiMode.Miuix -> {
@@ -305,7 +325,18 @@ class MainActivity : ComponentActivity() {
                                     GlassModalFocusHost(activeDestination = navigator.current()) {
                                         IntentDispatcher(intentChannel = intentChannel)
                                         GlassMenuHost {
-                                            Box(Modifier.then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
+                                            // Background lives inside the backdrop layer so the
+                                            // glass top bar / menus blur the image, not a flat color.
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .then(if (pageBackdrop != null) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                                            ) {
+                                                CustomBackgroundLayer(
+                                                    bitmap = backgroundBitmap,
+                                                    dim = uiState.customBackgroundDim,
+                                                    darkTheme = darkMode,
+                                                )
                                                 navDisplay()
                                             }
                                         }

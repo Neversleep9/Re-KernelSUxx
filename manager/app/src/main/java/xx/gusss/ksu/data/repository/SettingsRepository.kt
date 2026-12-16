@@ -19,6 +19,10 @@ interface SettingsRepository {
     var navigationRailExpanded: Boolean
     var pageScale: Float
     var moduleDescriptionMaxLines: Int
+    /** Import timestamp of the custom background image; 0 means none set. */
+    var customBackgroundVersion: Long
+    var customBackgroundBlur: Float
+    var customBackgroundDim: Float
     var enableWebDebugging: Boolean
     var moduleSortEnabledFirst: Boolean
     var moduleSortActionFirst: Boolean

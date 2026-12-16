@@ -113,6 +113,18 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getInt("module_description_max_lines", 4)
         set(value) = prefs.edit { putInt("module_description_max_lines", value) }
 
+    override var customBackgroundVersion: Long
+        get() = prefs.getLong("custom_background_version", 0L)
+        set(value) = prefs.edit { putLong("custom_background_version", value) }
+
+    override var customBackgroundBlur: Float
+        get() = prefs.getFloat("custom_background_blur", 18f).coerceIn(0f, 50f)
+        set(value) = prefs.edit { putFloat("custom_background_blur", value.coerceIn(0f, 50f)) }
+
+    override var customBackgroundDim: Float
+        get() = prefs.getFloat("custom_background_dim", 0.32f).coerceIn(0f, 0.8f)
+        set(value) = prefs.edit { putFloat("custom_background_dim", value.coerceIn(0f, 0.8f)) }
+
     override var enableWebDebugging: Boolean
         get() = prefs.getBoolean("enable_web_debugging", false)
         set(value) = prefs.edit { putBoolean("enable_web_debugging", value) }

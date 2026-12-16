@@ -63,6 +63,10 @@ fun SettingPager(
         onSetAutoJailbreak = viewModel::setAutoJailbreak,
         onSetUseSoftReboot = viewModel::setUseSoftReboot,
         onOpenAbout = { navigator.push(Route.About) },
+        onImportCustomBackground = viewModel::importCustomBackground,
+        onRemoveCustomBackground = viewModel::removeCustomBackground,
+        onSetCustomBackgroundBlur = viewModel::setCustomBackgroundBlur,
+        onSetCustomBackgroundDim = viewModel::setCustomBackgroundDim,
     )
 
     when (LocalUiMode.current) {

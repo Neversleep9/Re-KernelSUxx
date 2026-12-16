@@ -1,5 +1,6 @@
 package xx.gusss.ksu.ui.viewmodel
 
+import android.net.Uri
 import android.system.OsConstants
 import android.widget.Toast
 import androidx.lifecycle.ViewModel
@@ -16,6 +17,7 @@ import xx.gusss.ksu.R
 import xx.gusss.ksu.data.repository.SettingsRepository
 import xx.gusss.ksu.data.repository.SettingsRepositoryImpl
 import xx.gusss.ksu.ksuApp
+import xx.gusss.ksu.ui.component.background.CustomBackground
 import xx.gusss.ksu.ui.screen.settings.SettingsUiState
 import xx.gusss.ksu.ui.theme.ColorMode
 
@@ -116,6 +118,9 @@ class SettingsViewModel(
                     enableNavigationBadge = enableNavigationBadge,
                     pageScale = pageScale,
                     moduleDescriptionMaxLines = moduleDescriptionMaxLines,
+                    customBackgroundVersion = repo.customBackgroundVersion,
+                    customBackgroundBlur = repo.customBackgroundBlur,
+                    customBackgroundDim = repo.customBackgroundDim,
                     enableWebDebugging = enableWebDebugging,
                     colorStyle = colorStyle,
                     colorSpec = colorSpec,
@@ -274,6 +279,43 @@ class SettingsViewModel(
     fun setModuleDescriptionMaxLines(lines: Int) {
         repo.moduleDescriptionMaxLines = lines
         _uiState.update { it.copy(moduleDescriptionMaxLines = lines) }
+    }
+
+    fun importCustomBackground(uri: Uri) {
+        viewModelScope.launch {
+            val imported = withContext(Dispatchers.IO) {
+                CustomBackground.importImage(ksuApp, uri)
+            }
+            if (imported) {
+                // Timestamp doubles as a cache-busting version for the
+                // background layer and the settings thumbnail.
+                val version = System.currentTimeMillis()
+                repo.customBackgroundVersion = version
+                _uiState.update { it.copy(customBackgroundVersion = version) }
+            } else {
+                Toast.makeText(ksuApp, R.string.settings_background_import_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun removeCustomBackground() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { CustomBackground.remove(ksuApp) }
+            repo.customBackgroundVersion = 0L
+            _uiState.update { it.copy(customBackgroundVersion = 0L) }
+        }
+    }
+
+    fun setCustomBackgroundBlur(blur: Float) {
+        val value = blur.coerceIn(0f, CustomBackground.MAX_BLUR)
+        repo.customBackgroundBlur = value
+        _uiState.update { it.copy(customBackgroundBlur = value) }
+    }
+
+    fun setCustomBackgroundDim(dim: Float) {
+        val value = dim.coerceIn(0f, CustomBackground.MAX_DIM)
+        repo.customBackgroundDim = value
+        _uiState.update { it.copy(customBackgroundDim = value) }
     }
 
     fun setEnableWebDebugging(enabled: Boolean) {

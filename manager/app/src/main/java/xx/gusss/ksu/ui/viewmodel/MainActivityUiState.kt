@@ -14,5 +14,8 @@ data class MainActivityUiState(
     val enableSwipeDismiss: Boolean,
     val pagerInterceptionMode: Int,
     val moduleDescriptionMaxLines: Int = 4,
+    val customBackgroundVersion: Long = 0L,
+    val customBackgroundBlur: Float = 18f,
+    val customBackgroundDim: Float = 0.32f,
     val uiMode: UiMode,
 )

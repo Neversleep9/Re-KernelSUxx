@@ -118,17 +118,20 @@ object ThemeController {
 fun KernelSUTheme(
     appSettings: AppSettings = ThemeController.getAppSettings(),
     uiMode: UiMode = LocalUiMode.current,
+    glassBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
 
     when (uiMode) {
         UiMode.Miuix -> MiuixKernelSUTheme(
             appSettings = appSettings,
+            glassBackground = glassBackground,
             content = content
         )
 
         UiMode.Material -> MaterialKernelSUTheme(
             appSettings = appSettings,
+            glassBackground = glassBackground,
             content = content
         )
     }

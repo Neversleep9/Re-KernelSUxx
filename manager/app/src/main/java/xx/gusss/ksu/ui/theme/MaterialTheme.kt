@@ -14,6 +14,7 @@ import xx.gusss.ksu.ui.webui.MonetColorsProvider
 @Composable
 fun MaterialKernelSUTheme(
     appSettings: AppSettings,
+    glassBackground: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -22,7 +23,7 @@ fun MaterialKernelSUTheme(
     val amoledMode = appSettings.colorMode.isAmoled
     val dynamicColor = appSettings.keyColor == 0
 
-    val colorScheme = rememberKernelSUColorScheme(
+    val baseColorScheme = rememberKernelSUColorScheme(
         seedColor = if (dynamicColor) Color.Unspecified else Color(appSettings.keyColor),
         isDark = darkTheme,
         isAmoled = amoledMode,
@@ -38,6 +39,7 @@ fun MaterialKernelSUTheme(
         }
     }
 
+    val colorScheme = if (glassBackground) baseColorScheme.withGlassSurfaces() else baseColorScheme
     val animatedColorScheme = colorScheme.animateAsState()
 
     MaterialExpressiveTheme(

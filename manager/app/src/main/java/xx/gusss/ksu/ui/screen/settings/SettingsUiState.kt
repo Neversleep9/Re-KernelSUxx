@@ -1,5 +1,6 @@
 package xx.gusss.ksu.ui.screen.settings
 
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import com.materialkolor.dynamiccolor.ColorSpec
 import xx.gusss.ksu.ui.UiMode
@@ -24,6 +25,9 @@ data class SettingsUiState(
     val enableNavigationBadge: Boolean = true,
     val pageScale: Float = 1.0f,
     val moduleDescriptionMaxLines: Int = 4,
+    val customBackgroundVersion: Long = 0L,
+    val customBackgroundBlur: Float = 18f,
+    val customBackgroundDim: Float = 0.32f,
     val enableWebDebugging: Boolean = false,
 
     // Su Compat
@@ -95,4 +99,8 @@ data class SettingsScreenActions(
     val onSetAutoJailbreak: (Boolean) -> Unit,
     val onSetUseSoftReboot: (Boolean) -> Unit,
     val onOpenAbout: () -> Unit,
+    val onImportCustomBackground: (Uri) -> Unit,
+    val onRemoveCustomBackground: () -> Unit,
+    val onSetCustomBackgroundBlur: (Float) -> Unit,
+    val onSetCustomBackgroundDim: (Float) -> Unit,
 )

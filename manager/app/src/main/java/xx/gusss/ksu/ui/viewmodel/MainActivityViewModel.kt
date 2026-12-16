@@ -38,6 +38,13 @@ class MainActivityViewModel(
         prefs.unregisterOnSharedPreferenceChangeListener(listener)
     }
 
+    /** Stored background file is missing/corrupt: fall back to no background. */
+    fun clearCustomBackground() {
+        if (settingRepo.customBackgroundVersion != 0L) {
+            settingRepo.customBackgroundVersion = 0L
+        }
+    }
+
     fun setSelectedMainPage(page: Int) {
         mainPageState.updateSelectedPage(page)
     }
@@ -52,6 +59,9 @@ class MainActivityViewModel(
             enableSwipeDismiss = settingRepo.enableSwipeDismiss,
             pagerInterceptionMode = settingRepo.pagerInterceptionMode,
             moduleDescriptionMaxLines = settingRepo.moduleDescriptionMaxLines,
+            customBackgroundVersion = settingRepo.customBackgroundVersion,
+            customBackgroundBlur = settingRepo.customBackgroundBlur,
+            customBackgroundDim = settingRepo.customBackgroundDim,
             uiMode = UiMode.fromValue(settingRepo.uiMode),
         )
     }
@@ -65,6 +75,9 @@ class MainActivityViewModel(
             "color_spec",
             "page_scale",
             "module_description_max_lines",
+            "custom_background_version",
+            "custom_background_blur",
+            "custom_background_dim",
             "enable_blur",
             "enable_floating_bottom_bar",
             "enable_navigation_badge",
