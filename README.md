@@ -26,6 +26,43 @@ but in a limited mode: features the kernel does not provide are hidden
 or disabled instead of failing. For full functionality, update the
 kernel and the Manager together.
 
+## Features
+
+Most of what you would expect from KernelSU is here, plus the extra
+work this fork carries. In plain terms:
+
+- Per-app root grants with app profiles, including custom SELinux
+  domains that are validated before they are applied.
+- Magisk-style modules with install and boot scripts, a `system/`
+  overlay, module configuration, preinit actions, and metamodule
+  support. Modules can declare what kind of reboot they need, and
+  modules with a WebUI get it opened from the Manager.
+- Soft reboot that stops the previous session's module scripts first,
+  instead of leaving them running.
+- Built-in kernel integration for non-GKI kernels (arm64 branch-link
+  hooking) as well as the syscall-table hook, and LKM late-load for
+  kernels that can load the driver after boot.
+- Boot image patching from `ksud` and the Manager, for devices where
+  that is the install path.
+- SUSFS support on both sides: the kernel integration when your kernel
+  carries the SUSFS patches, and a `ksud susfs` command to configure
+  it, including the priority UID filter package list.
+- Boot hide, UTS view, and mount view filter, each with a toggle in
+  the Manager settings and a matching `ksud` command.
+- SELinux hide, with an opt-in deny-override list managed through
+  `ksud selinux-hide`.
+- The usual KernelSU feature toggles: sucompat, kernel umount, sulog,
+  adb root, and shell-su-adb-only, listed by `ksud feature list`.
+- A hostsredirect implementation in the kernel, and small tools that
+  modules tend to need, like a Magisk-compatible `resetprop`.
+- A Manager with two UI styles (Material and Miuix), a module
+  repository browser, and a limited mode that keeps working when the
+  kernel driver is older than the app.
+
+Not everything is on every kernel. Features that need kernel support
+stay disabled when the running kernel does not provide it, and the
+Manager says so instead of failing silently.
+
 ## Requirements
 
 - A kernel with this driver integrated (built-in), or a device where
