@@ -275,6 +275,25 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // Pushed pages have transparent scaffolds while a custom
+                    // background is set, and NavDisplay keeps the previous
+                    // entry composed underneath for swipe-back, so without
+                    // their own background layer the page below bleeds
+                    // through. Redraw the same image/dim/scrim behind each
+                    // pushed route; swipe-back still reveals the previous
+                    // page as this entry slides away. No-op without a
+                    // background, so the plain theme is unchanged.
+                    val pushedScreenEntry: @Composable (@Composable () -> Unit) -> Unit = { content ->
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            CustomBackgroundLayer(
+                                bitmap = backgroundBitmap,
+                                dim = uiState.customBackgroundDim,
+                                darkTheme = darkMode,
+                            )
+                            content()
+                        }
+                    }
+
                     val navDisplay = @Composable {
                         NavDisplay(
                             backStack = navigator.backStack,
@@ -293,40 +312,40 @@ class MainActivity : ComponentActivity() {
                                 }
                             }) {
                             entry<Route.Main>(swipeDismiss = swipeDismiss) { mainScreenEntry(it) }
-                            entry<Route.About>(swipeDismiss = swipeDismiss) { AboutScreen() }
+                            entry<Route.About>(swipeDismiss = swipeDismiss) { pushedScreenEntry { AboutScreen() } }
                             entry<Route.Sulog>(swipeDismiss = swipeDismiss) { key ->
-                                GlassSearchRoute(active = navigator.current() == key) { SulogScreen() }
+                                pushedScreenEntry { GlassSearchRoute(active = navigator.current() == key) { SulogScreen() } }
                             }
-                            entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { ColorPaletteScreen() }
-                            entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { AppProfileTemplateScreen() }
-                            entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> TemplateEditorScreen(key.template, key.readOnly) }
-                            entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> AppProfileScreen(key.uid) }
+                            entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { pushedScreenEntry { ColorPaletteScreen() } }
+                            entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { pushedScreenEntry { AppProfileTemplateScreen() } }
+                            entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> pushedScreenEntry { TemplateEditorScreen(key.template, key.readOnly) } }
+                            entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> pushedScreenEntry { AppProfileScreen(key.uid) } }
                             entry<Route.ModuleRepo>(swipeDismiss = swipeDismiss) { key ->
-                                GlassSearchRoute(active = navigator.current() == key) { ModuleRepoScreen() }
+                                pushedScreenEntry { GlassSearchRoute(active = navigator.current() == key) { ModuleRepoScreen() } }
                             }
-                            entry<Route.ModuleRepoDetail>(swipeDismiss = swipeDismiss) { key -> ModuleRepoDetailScreen(key.module) }
-                            entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }
+                            entry<Route.ModuleRepoDetail>(swipeDismiss = swipeDismiss) { key -> pushedScreenEntry { ModuleRepoDetailScreen(key.module) } }
+                            entry<Route.Install>(swipeDismiss = swipeDismiss) { pushedScreenEntry { InstallScreen() } }
                             entry<Route.Flash>(swipeDismiss = if (flashBackEnabled) swipeDismiss else NavSwipeDirection.None) { key ->
-                                FlashScreen(
+                                pushedScreenEntry { FlashScreen(
                                     key.flashIt,
                                     onBackEnabledChange = { enabled ->
                                         if (navigator.current() == key) flashBackEnabled = enabled
                                     },
-                                )
+                                ) }
                             }
                             entry<Route.ExecuteModuleAction>(swipeDismiss = swipeDismiss) { key ->
-                                ExecuteModuleActionScreen(
+                                pushedScreenEntry { ExecuteModuleActionScreen(
                                     key.moduleId,
                                     key.fromShortcut
-                                )
+                                ) }
                             }
                             entry<Route.ScriptRun>(swipeDismiss = scriptRunSwipeDismiss) { key ->
-                                ScriptRunScreen(
+                                pushedScreenEntry { ScriptRunScreen(
                                     key.arg,
                                     onBackEnabledChange = { enabled ->
                                         if (navigator.current() == key) scriptRunBackEnabled = enabled
                                     },
-                                )
+                                ) }
                             }
                             entry<Route.Home>(swipeDismiss = swipeDismiss) { mainScreenEntry(it) }
                             entry<Route.SuperUser>(swipeDismiss = swipeDismiss) { mainScreenEntry(it) }
