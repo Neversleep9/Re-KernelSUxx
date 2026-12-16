@@ -1,7 +1,15 @@
 package xx.gusss.ksu.ui.component.miuix
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -14,6 +22,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +33,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +54,8 @@ import xx.gusss.ksu.ui.component.SearchStatus
 import xx.gusss.ksu.ui.component.bottombar.miuixPageHorizontalInsets
 import xx.gusss.ksu.ui.component.bottombar.miuixSafeInsets
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
@@ -104,6 +118,46 @@ internal fun GlassSearchButton(label: String, onClick: () -> Unit) {
             imageVector = MiuixIcons.Symbol.Search.toImageVector(),
             contentDescription = label.ifBlank { stringResource(android.R.string.search_go) },
             modifier = Modifier.size(28.dp),
+        )
+    }
+}
+
+/**
+ * iOS-style floating search pill above the bottom bar. Tapping it opens
+ * the same expanded glass search overlay as the top search button did,
+ * so keyboard and list behaviour are unchanged.
+ */
+@Composable
+internal fun FloatingSearchPill(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .shadow(8.dp, CircleShape)
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHigh)
+            .border(0.5.dp, colors.outline.copy(alpha = 0.4f), CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = MiuixIcons.Symbol.Search.toImageVector(),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = colors.onSurfaceVariantSummary,
+        )
+        Text(
+            text = label.ifBlank { stringResource(android.R.string.search_go) },
+            color = colors.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body1,
+            maxLines = 1,
         )
     }
 }

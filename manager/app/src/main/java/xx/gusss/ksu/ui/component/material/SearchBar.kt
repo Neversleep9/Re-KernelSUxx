@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -63,8 +64,37 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.nav.gesture.WindowNavigationEventBridge
 
+/**
+ * Search chrome split into pieces so the collapsed search field can float
+ * as a pill above the bottom bar (iOS style) while the title bar stays on
+ * top: [TopBar] for the scaffold top bar slot, [FloatingPill] overlaid at
+ * the bottom of the page content, and [Expanded] for the full-screen
+ * search overlay. With floatingPill off, [TopBar] keeps the search field
+ * under the title as before and [FloatingPill] draws nothing.
+ */
+class SearchAppBarHolder internal constructor(
+    internal val floatingPill: Boolean,
+) {
+    // Snapshot state so the pieces recompose when the captured search
+    // state (query, expanded) changes in rememberSearchAppBar.
+    internal var topBarContent: @Composable () -> Unit by mutableStateOf({})
+    internal var pillContent: @Composable (Modifier) -> Unit by mutableStateOf({})
+    internal var expandedContent: @Composable () -> Unit by mutableStateOf({})
+
+    @Composable
+    fun TopBar() = topBarContent()
+
+    @Composable
+    fun FloatingPill(modifier: Modifier = Modifier) {
+        if (floatingPill) pillContent(modifier)
+    }
+
+    @Composable
+    fun Expanded() = expandedContent()
+}
+
 @Composable
-fun SearchAppBar(
+fun rememberSearchAppBar(
     title: @Composable () -> Unit,
     searchText: String,
     onSearchTextChange: (String) -> Unit,
@@ -73,9 +103,11 @@ fun SearchAppBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    floatingPill: Boolean = false,
     defaultContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> },
     searchContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> }
-) {
+): SearchAppBarHolder {
+    val holder = remember(floatingPill) { SearchAppBarHolder(floatingPill) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scaledDensity = LocalDensity.current
@@ -212,56 +244,112 @@ fun SearchAppBar(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            LargeFlexibleTopAppBar(
-                title = title,
-                colors = expressiveTopAppBarColors(),
-                navigationIcon = { if (navigationIcon != null) navigationIcon() },
-                actions = { if (actions != null) actions() },
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                scrollBehavior = scrollBehavior
-            )
+    holder.topBarContent = {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                LargeFlexibleTopAppBar(
+                    title = title,
+                    colors = expressiveTopAppBarColors(),
+                    navigationIcon = { if (navigationIcon != null) navigationIcon() },
+                    actions = { if (actions != null) actions() },
+                    windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    scrollBehavior = scrollBehavior
+                )
 
+                if (!floatingPill) {
+                    SearchBar(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 13.dp),
+                        state = searchBarState,
+                        inputField = inputField,
+                        colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                    )
+                }
+            }
+        }
+    }
+
+    holder.pillContent = { modifier ->
+        // The collapsed field itself is the pill; tapping it expands the
+        // same full-screen search as the top placement did, so keyboard
+        // and list behaviour are unchanged. It only overlays the list,
+        // whose bottom padding clears it.
+        if (!isSearchExpanded) {
             SearchBar(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 13.dp),
-
+                    .padding(horizontal = 16.dp),
                 state = searchBarState,
                 inputField = inputField,
+                shape = CircleShape,
                 colors = SearchBarDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                shadowElevation = 8.dp,
             )
         }
     }
 
-    ExpandedFullScreenContainedSearchBar(
-        state = searchBarState,
-        inputField = inputField,
-        windowInsets = { SearchBarDefaults.fullScreenWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) },
-        content = {
-            WindowNavigationEventBridge()
-            val bottomPadding = SearchBarDefaults.fullScreenWindowInsets.asPaddingValues().calculateBottomPadding()
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (currentQuery.isNotEmpty()) {
-                    searchContent(bottomPadding, collapseAndClear)
-                } else {
-                    defaultContent(bottomPadding, collapseAndClear)
-                }
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(bottom = 16.dp)
-                ) {
-                    SnackBarHost(hostState = snackbarHostState)
+    holder.expandedContent = {
+        ExpandedFullScreenContainedSearchBar(
+            state = searchBarState,
+            inputField = inputField,
+            windowInsets = { SearchBarDefaults.fullScreenWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) },
+            content = {
+                WindowNavigationEventBridge()
+                val bottomPadding = SearchBarDefaults.fullScreenWindowInsets.asPaddingValues().calculateBottomPadding()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (currentQuery.isNotEmpty()) {
+                        searchContent(bottomPadding, collapseAndClear)
+                    } else {
+                        defaultContent(bottomPadding, collapseAndClear)
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        SnackBarHost(hostState = snackbarHostState)
+                    }
                 }
             }
-        }
+        )
+    }
+
+    return holder
+}
+
+@Composable
+fun SearchAppBar(
+    title: @Composable () -> Unit,
+    searchText: String,
+    onSearchTextChange: (String) -> Unit,
+    onClearClick: () -> Unit,
+    snackbarHostState: SnackbarHostState,
+    navigationIcon: @Composable (() -> Unit)? = null,
+    actions: @Composable (() -> Unit)? = null,
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    defaultContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> },
+    searchContent: @Composable BoxScope.(bottomPadding: Dp, closeSearch: () -> Unit) -> Unit = { _, _ -> }
+) {
+    val holder = rememberSearchAppBar(
+        title = title,
+        searchText = searchText,
+        onSearchTextChange = onSearchTextChange,
+        onClearClick = onClearClick,
+        snackbarHostState = snackbarHostState,
+        navigationIcon = navigationIcon,
+        actions = actions,
+        scrollBehavior = scrollBehavior,
+        defaultContent = defaultContent,
+        searchContent = searchContent,
     )
+    holder.TopBar()
+    holder.Expanded()
 }

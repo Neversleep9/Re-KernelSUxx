@@ -54,7 +54,7 @@ import xx.gusss.ksu.ui.component.bottombar.LocalRailTitleAlpha
 import xx.gusss.ksu.ui.component.bottombar.miuixPageHorizontalInsets
 import xx.gusss.ksu.ui.component.bottombar.miuixPageTopBarInsets
 import xx.gusss.ksu.ui.component.miuix.GlassMenuButton
-import xx.gusss.ksu.ui.component.miuix.GlassSearchButton
+import xx.gusss.ksu.ui.component.miuix.FloatingSearchPill
 import xx.gusss.ksu.ui.component.miuix.SearchPager
 import xx.gusss.ksu.ui.component.miuix.searchPageModifier
 import xx.gusss.ksu.ui.component.statustag.StatusTag
@@ -134,9 +134,6 @@ fun SuperUserPagerMiuix(
                     },
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassSearchButton(searchStatus.label) {
-                                actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDED))
-                            }
                             GlassMenuButton(
                                 icon = MiuixIcons.Symbol.Sort1.toImageVector(),
                                 contentDescription = stringResource(R.string.menu_sort),
@@ -277,7 +274,7 @@ fun SuperUserPagerMiuix(
                         }
                     }
                     item {
-                        Spacer(Modifier.height(bottomInnerPadding))
+                        Spacer(Modifier.height(bottomInnerPadding + 76.dp))
                     }
                 }
             }
@@ -290,6 +287,18 @@ fun SuperUserPagerMiuix(
                 .map { it.uid }
                 .toSet()
         }
+        if (!searchStatus.shouldExpand()) {
+            FloatingSearchPill(
+                label = searchStatus.label,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = bottomInnerPadding + 12.dp),
+            ) {
+                actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDED))
+            }
+        }
+
         searchStatus.SearchPager(
             onSearchStatusChange = actions.onSearchStatusChange,
             defaultResult = { searchListState, searchPadding ->

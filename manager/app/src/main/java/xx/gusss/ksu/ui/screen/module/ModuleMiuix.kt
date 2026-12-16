@@ -96,7 +96,7 @@ import xx.gusss.ksu.ui.component.bottombar.miuixPageTopBarInsets
 import xx.gusss.ksu.ui.component.dialog.rememberConfirmDialog
 import xx.gusss.ksu.ui.component.dialog.rememberLoadingDialog
 import xx.gusss.ksu.ui.component.miuix.GlassMenuButton
-import xx.gusss.ksu.ui.component.miuix.GlassSearchButton
+import xx.gusss.ksu.ui.component.miuix.FloatingSearchPill
 import xx.gusss.ksu.ui.component.miuix.SearchPager
 import xx.gusss.ksu.ui.component.miuix.searchPageModifier
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
@@ -262,11 +262,6 @@ fun ModulePagerMiuix(
                     title = stringResource(R.string.module),
                     actions = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!uiState.magiskInstalled) {
-                                GlassSearchButton(searchStatus.label) {
-                                    actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDED))
-                                }
-                            }
                             GlassMenuButton(
                                 icon = MiuixIcons.Symbol.Sort1.toImageVector(),
                                 contentDescription = stringResource(R.string.menu_sort),
@@ -351,7 +346,7 @@ fun ModulePagerMiuix(
                     GlassFloatingActionButton(
                         backdrop = backdrop,
                         modifier = Modifier
-                            .padding(bottom = bottomInnerPadding + 20.dp, end = 20.dp),
+                            .padding(bottom = bottomInnerPadding + 84.dp, end = 20.dp),
                         onClick = {
                             // Select the zip files to install
                             val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
@@ -414,7 +409,7 @@ fun ModulePagerMiuix(
             )
             val contentPadding = innerPadding.withContentPadding(
                 extraTop = 6.dp,
-                bottom = bottomInnerPadding + GlassFloatingActionButtonDefaults.Size + 20.dp + 12.dp,
+                bottom = bottomInnerPadding + GlassFloatingActionButtonDefaults.Size + 84.dp + 12.dp,
             )
             PullToRefresh(
                 modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
@@ -474,6 +469,18 @@ fun ModulePagerMiuix(
                         listState = listState,
                     )
                 }
+            }
+        }
+
+        if (!uiState.magiskInstalled && !searchStatus.shouldExpand()) {
+            FloatingSearchPill(
+                label = searchStatus.label,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = bottomInnerPadding + 12.dp),
+            ) {
+                actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDED))
             }
         }
 

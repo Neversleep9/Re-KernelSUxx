@@ -66,7 +66,7 @@ import xx.gusss.ksu.data.model.AppInfo
 import xx.gusss.ksu.ui.component.AppIconImage
 import xx.gusss.ksu.ui.component.ScrollToTopOnChange
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
-import xx.gusss.ksu.ui.component.material.SearchAppBar
+import xx.gusss.ksu.ui.component.material.rememberSearchAppBar
 import xx.gusss.ksu.ui.component.material.SegmentedColumn
 import xx.gusss.ksu.ui.component.material.SegmentedItem
 import xx.gusss.ksu.ui.component.material.SegmentedListItem
@@ -94,9 +94,8 @@ fun SuperUserPagerMaterial(
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    ExpressiveScaffold(
-        topBar = {
-            SearchAppBar(
+    val searchAppBar = rememberSearchAppBar(
+            floatingPill = true,
                 snackbarHostState = snackbarHostState,
                 title = { Text(stringResource(R.string.superuser)) },
                 searchText = localSearchText,
@@ -306,8 +305,10 @@ fun SuperUserPagerMaterial(
                         }
                     }
                 }
-            )
-        },
+    )
+
+    ExpressiveScaffold(
+        topBar = { searchAppBar.TopBar() },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         PullToRefreshBox(
@@ -352,7 +353,7 @@ fun SuperUserPagerMaterial(
                     start = 16.dp,
                     end = 16.dp,
                     top = 0.dp,
-                    bottom = 16.dp + bottomInnerPadding
+                    bottom = 16.dp + bottomInnerPadding + 68.dp
                 ),
             ) {
                 itemsIndexed(uiState.groupedApps, key = { _, item -> item.uid }) { index, group ->
@@ -392,8 +393,15 @@ fun SuperUserPagerMaterial(
                     }
                 }
             }
+            searchAppBar.FloatingPill(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomInnerPadding + 12.dp)
+            )
         }
     }
+
+    searchAppBar.Expanded()
 }
 
 @Composable

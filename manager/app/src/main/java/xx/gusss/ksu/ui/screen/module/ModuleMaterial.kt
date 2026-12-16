@@ -137,7 +137,7 @@ import xx.gusss.ksu.ui.component.dialog.rememberConfirmDialog
 import xx.gusss.ksu.ui.component.dialog.rememberLoadingDialog
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
 import xx.gusss.ksu.ui.component.material.ExpressiveSwitch
-import xx.gusss.ksu.ui.component.material.SearchAppBar
+import xx.gusss.ksu.ui.component.material.rememberSearchAppBar
 import xx.gusss.ksu.ui.component.material.SnackBarHost
 import xx.gusss.ksu.ui.component.material.TonalCard
 import xx.gusss.ksu.ui.component.statustag.StatusTag
@@ -274,9 +274,8 @@ fun ModulePagerMaterial(
         }
     }
 
-    ExpressiveScaffold(
-        topBar = {
-            SearchAppBar(
+    val searchAppBar = rememberSearchAppBar(
+            floatingPill = true,
                 title = { Text(stringResource(R.string.module)) },
                 searchText = uiState.searchStatus.searchText,
                 onSearchTextChange = actions.onSearchTextChange,
@@ -360,8 +359,10 @@ fun ModulePagerMaterial(
                         closeSearch = closeSearch,
                     )
                 }
-            )
-        },
+    )
+
+    ExpressiveScaffold(
+        topBar = { searchAppBar.TopBar() },
         floatingActionButton = {
             if (uiState.installButtonVisible) {
                 val moduleInstall = stringResource(id = R.string.module_install)
@@ -387,7 +388,7 @@ fun ModulePagerMaterial(
                 }
 
                 SmallExtendedFloatingActionButton(
-                    modifier = Modifier.padding(bottom = bottomInnerPadding),
+                    modifier = Modifier.padding(bottom = bottomInnerPadding + 76.dp),
                     expanded = fabExpanded,
                     onClick = {
                         // Select the zip files to install
@@ -443,6 +444,11 @@ fun ModulePagerMaterial(
                         textAlign = TextAlign.Center,
                     )
                 }
+                searchAppBar.FloatingPill(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = bottomInnerPadding + 12.dp)
+                )
                 return@PullToRefreshBox
             }
             val latestModuleList = rememberUpdatedState(uiState.moduleList)
@@ -456,6 +462,7 @@ fun ModulePagerMaterial(
             ) { latestModuleList.value }
             ModuleList(
                 bottomInnerPadding = bottomInnerPadding,
+                extraBottomPadding = 64.dp,
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 listState = listState,
                 displayModules = uiState.moduleList,
@@ -463,8 +470,15 @@ fun ModulePagerMaterial(
                 actions = actions,
                 onModuleAddShortcut = { module, type -> onModuleAddShortcut(module, type) },
             )
+            searchAppBar.FloatingPill(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = bottomInnerPadding + 12.dp)
+            )
         }
     }
+
+    searchAppBar.Expanded()
 
     ModuleShortcutSheet(
         show = showShortcutDialog.value,
@@ -485,6 +499,7 @@ fun ModulePagerMaterial(
 @Composable
 private fun ModuleList(
     bottomInnerPadding: Dp,
+    extraBottomPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     displayModules: List<Module>,
@@ -501,7 +516,7 @@ private fun ModuleList(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            bottom = 16.dp + bottomInnerPadding + 56.dp + 16.dp
+            bottom = 16.dp + bottomInnerPadding + 56.dp + 16.dp + extraBottomPadding
         ),
     ) {
         items(displayModules, key = { it.id }, contentType = { "module" }) { module ->
