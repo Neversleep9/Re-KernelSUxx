@@ -265,6 +265,7 @@
     <string name="settings_background_blur">Background blur</string>
     <string name="settings_background_dim">Overlay opacity</string>
     <string name="settings_background_import_failed">Could not import that image</string>
+    <string name="home_summary_modules">Modules</string>
     <string name="settings_theme_mode_system">Follow system</string>
     <string name="settings_theme_mode_light">Light</string>
     <string name="settings_theme_mode_dark">Dark</string>

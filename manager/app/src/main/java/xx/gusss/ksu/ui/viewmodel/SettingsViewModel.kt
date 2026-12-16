@@ -283,15 +283,34 @@ class SettingsViewModel(
 
     fun importCustomBackground(uri: Uri) {
         viewModelScope.launch {
-            val imported = withContext(Dispatchers.IO) {
-                CustomBackground.importImage(ksuApp, uri)
+            val firstImport = repo.customBackgroundVersion == 0L
+            val accent = withContext(Dispatchers.IO) {
+                if (CustomBackground.importImage(ksuApp, uri)) {
+                    CustomBackground.extractAccentColor(ksuApp)
+                } else {
+                    null
+                }
             }
-            if (imported) {
+            if (accent != null) {
+                if (firstImport) {
+                    // Concept look out of the box: mostly sharp image with a
+                    // light overlay; frosted cards provide the glass feel.
+                    // Replacing an image keeps the user's slider values.
+                    repo.customBackgroundBlur = CustomBackground.DEFAULT_BLUR
+                    repo.customBackgroundDim = CustomBackground.DEFAULT_DIM
+                }
+                repo.customBackgroundAccent = accent
                 // Timestamp doubles as a cache-busting version for the
                 // background layer and the settings thumbnail.
                 val version = System.currentTimeMillis()
                 repo.customBackgroundVersion = version
-                _uiState.update { it.copy(customBackgroundVersion = version) }
+                _uiState.update {
+                    it.copy(
+                        customBackgroundVersion = version,
+                        customBackgroundBlur = repo.customBackgroundBlur,
+                        customBackgroundDim = repo.customBackgroundDim,
+                    )
+                }
             } else {
                 Toast.makeText(ksuApp, R.string.settings_background_import_failed, Toast.LENGTH_LONG).show()
             }
@@ -302,6 +321,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) { CustomBackground.remove(ksuApp) }
             repo.customBackgroundVersion = 0L
+            repo.customBackgroundAccent = 0
             _uiState.update { it.copy(customBackgroundVersion = 0L) }
         }
     }

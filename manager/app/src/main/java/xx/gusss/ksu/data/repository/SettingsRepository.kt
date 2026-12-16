@@ -23,6 +23,8 @@ interface SettingsRepository {
     var customBackgroundVersion: Long
     var customBackgroundBlur: Float
     var customBackgroundDim: Float
+    /** Accent seed color derived from the background image; 0 means none. */
+    var customBackgroundAccent: Int
     var enableWebDebugging: Boolean
     var moduleSortEnabledFirst: Boolean
     var moduleSortActionFirst: Boolean

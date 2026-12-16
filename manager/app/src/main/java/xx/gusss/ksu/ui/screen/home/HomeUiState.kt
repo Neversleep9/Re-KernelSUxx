@@ -68,4 +68,13 @@ data class HomeActions(
     val onOpenUrl: (String) -> Unit,
     val onJailbreakClick: () -> Unit = {},
     val onKsudWarningClick: () -> Unit = {},
+    val onSuperuserClick: () -> Unit = {},
+    val onModulesClick: () -> Unit = {},
+)
+
+/** Counts shown on the glass summary cards over a custom background. */
+@Immutable
+data class HomeSummary(
+    val superuserCount: Int,
+    val moduleCount: Int,
 )

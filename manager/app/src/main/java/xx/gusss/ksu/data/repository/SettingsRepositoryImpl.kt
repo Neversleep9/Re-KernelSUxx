@@ -125,6 +125,10 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getFloat("custom_background_dim", 0.32f).coerceIn(0f, 0.8f)
         set(value) = prefs.edit { putFloat("custom_background_dim", value.coerceIn(0f, 0.8f)) }
 
+    override var customBackgroundAccent: Int
+        get() = prefs.getInt("custom_background_accent", 0)
+        set(value) = prefs.edit { putInt("custom_background_accent", value) }
+
     override var enableWebDebugging: Boolean
         get() = prefs.getBoolean("enable_web_debugging", false)
         set(value) = prefs.edit { putBoolean("enable_web_debugging", value) }

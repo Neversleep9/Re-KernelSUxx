@@ -5,10 +5,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -28,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +57,7 @@ import xx.gusss.ksu.ui.component.miuix.WarningCard
 import xx.gusss.ksu.ui.component.rebootlistpopup.RebootListPopupMiuix
 import xx.gusss.ksu.ui.component.statustag.StatusTag
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 import xx.gusss.ksu.ui.theme.isInDarkTheme
 import xx.gusss.ksu.ui.util.BootStageStatus
 import xx.gusss.ksu.ui.util.module.LatestVersionInfo
@@ -75,10 +80,13 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
+import top.yukonga.miuix.kmp.icon.symbol.OuterScreenApps
 import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
+import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Tags
@@ -96,6 +104,7 @@ fun HomePagerMiuix(
     state: HomeUiState,
     actions: HomeActions,
     bottomInnerPadding: Dp,
+    summary: HomeSummary? = null,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
@@ -219,6 +228,12 @@ fun HomePagerMiuix(
                             state = state,
                             actions = actions,
                         )
+                        // Concept summary cards sit right under the Working
+                        // card: status and warnings keep priority at the
+                        // top, counts follow before the info card.
+                        if (summary != null) {
+                            SummaryCards(summary = summary, actions = actions)
+                        }
                         InfoCard(
                             systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
@@ -323,11 +338,23 @@ private fun StatusCard(
                         .height(IntrinsicSize.Min),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val glassBackground = LocalGlassBackground.current
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.defaultColors(
-                            color = if (isDynamicColor) colorScheme.secondaryContainerVariant else colorScheme.secondaryContainer,
-                            contentColor = if (isDynamicColor) colorScheme.onSecondaryContainerVariant else colorScheme.onSurfaceContainer,
+                            // Over a custom background the Working card is
+                            // frosted glass like the rest, not a solid accent
+                            // fill; the check icon keeps the accent color.
+                            color = when {
+                                glassBackground -> colorScheme.surfaceContainer
+                                isDynamicColor -> colorScheme.secondaryContainerVariant
+                                else -> colorScheme.secondaryContainer
+                            },
+                            contentColor = when {
+                                glassBackground -> colorScheme.onSurface
+                                isDynamicColor -> colorScheme.onSecondaryContainerVariant
+                                else -> colorScheme.onSurfaceContainer
+                            },
                         ),
                         onClick = {
                             if (!state.isLateLoadMode) {
@@ -482,6 +509,86 @@ private fun StatusCard(
                         }
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCards(
+    summary: HomeSummary,
+    actions: HomeActions,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            icon = MiuixIcons.Symbol.PrivacySecurity.toImageVector(),
+            label = stringResource(R.string.superuser),
+            count = summary.superuserCount,
+            onClick = actions.onSuperuserClick,
+        )
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            icon = MiuixIcons.Symbol.OuterScreenApps.toImageVector(),
+            label = stringResource(R.string.home_summary_modules),
+            count = summary.moduleCount,
+            onClick = actions.onModulesClick,
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    count: Int,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = modifier,
+        insideMargin = PaddingValues(0.dp),
+        onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Tilt,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(24.dp),
+                    tint = colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = count.toString(),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
     }

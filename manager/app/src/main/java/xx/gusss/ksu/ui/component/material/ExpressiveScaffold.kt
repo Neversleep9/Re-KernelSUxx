@@ -12,6 +12,7 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 
 @Composable
 fun ExpressiveScaffold(
@@ -21,11 +22,23 @@ fun ExpressiveScaffold(
     snackbarHost: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = contentColorFor(containerColor),
+    containerColor: Color? = null,
+    contentColor: Color? = null,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    // Over a custom background the page scaffold must not stack its own
+    // tint under the glass cards, or the image disappears behind them.
+    val resolvedContainerColor = containerColor ?: if (LocalGlassBackground.current) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val resolvedContentColor = contentColor ?: if (containerColor != null) {
+        contentColorFor(containerColor)
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Scaffold(
         modifier = modifier,
         topBar = topBar,
@@ -33,8 +46,8 @@ fun ExpressiveScaffold(
         snackbarHost = snackbarHost,
         floatingActionButton = floatingActionButton,
         floatingActionButtonPosition = floatingActionButtonPosition,
-        containerColor = containerColor,
-        contentColor = contentColor,
+        containerColor = resolvedContainerColor,
+        contentColor = resolvedContentColor,
         contentWindowInsets = contentWindowInsets,
         content = content,
     )
@@ -42,9 +55,24 @@ fun ExpressiveScaffold(
 
 @Composable
 fun expressiveTopAppBarColors(
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    scrolledContainerColor: Color = containerColor,
-): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-    containerColor = containerColor,
-    scrolledContainerColor = scrolledContainerColor,
-)
+    containerColor: Color? = null,
+    scrolledContainerColor: Color? = null,
+): TopAppBarColors {
+    val glass = LocalGlassBackground.current
+    val resolvedContainerColor = containerColor ?: if (glass) {
+        Color.Transparent
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    // Once content scrolls under it, the bar gets the frosted card tint
+    // (already translucent in the glass scheme) for readability.
+    val resolvedScrolledColor = scrolledContainerColor ?: if (glass) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        resolvedContainerColor
+    }
+    return TopAppBarDefaults.topAppBarColors(
+        containerColor = resolvedContainerColor,
+        scrolledContainerColor = resolvedScrolledColor,
+    )
+}

@@ -6,7 +6,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,16 +20,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.VolunteerActivism
@@ -50,12 +57,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +80,7 @@ import xx.gusss.ksu.ui.component.material.TonalCard
 import xx.gusss.ksu.ui.component.material.expressiveTopAppBarColors
 import xx.gusss.ksu.ui.component.rebootlistpopup.RebootListPopup
 import xx.gusss.ksu.ui.component.statustag.StatusTag
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 import xx.gusss.ksu.ui.util.BootStageStatus
 
 @Composable
@@ -78,6 +88,7 @@ fun HomePagerMaterial(
     state: HomeUiState,
     actions: HomeActions,
     bottomInnerPadding: Dp,
+    summary: HomeSummary? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
@@ -184,6 +195,12 @@ fun HomePagerMaterial(
                 state = state,
                 actions = actions,
             )
+            // Concept summary cards sit right under the Working card:
+            // status and warnings keep priority at the top, counts follow
+            // before the info card.
+            if (summary != null) {
+                SummaryCards(summary = summary, actions = actions)
+            }
             InfoCard(systemInfo = state.systemInfo)
             SupportLinks(onOpenUrl = actions.onOpenUrl)
             Spacer(
@@ -250,12 +267,20 @@ private fun StatusCard(
         val ksuActive = state.ksuVersion != null
         val notInstalled = !ksuActive && state.kernelVersion.isGKI()
 
-        val containerColor = if (ksuActive) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.errorContainer
+        val glassBackground = LocalGlassBackground.current
+        // Over a custom background the Working card is frosted glass like
+        // the rest, not a solid accent fill; the status icon keeps the
+        // accent color.
+        val containerColor = when {
+            glassBackground && ksuActive -> MaterialTheme.colorScheme.surfaceContainer
+            ksuActive -> MaterialTheme.colorScheme.secondaryContainer
+            else -> MaterialTheme.colorScheme.errorContainer
         }
-        val contentColor = MaterialTheme.colorScheme.contentColorFor(containerColor)
+        val contentColor = if (glassBackground && ksuActive) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.contentColorFor(containerColor)
+        }
 
         val statusIcon = when {
             ksuActive -> Icons.Rounded.CheckCircle
@@ -316,7 +341,15 @@ private fun StatusCard(
             ListItem(
                 modifier = Modifier,
                 leadingContent = {
-                    Icon(statusIcon, contentDescription = statusTitle)
+                    Icon(
+                        statusIcon,
+                        contentDescription = statusTitle,
+                        tint = if (glassBackground && ksuActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.Unspecified
+                        },
+                    )
                 },
                 trailingContent = statusTrailing,
                 overlineContent = null,
@@ -371,6 +404,87 @@ private fun StatusCard(
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun SummaryCards(
+    summary: HomeSummary,
+    actions: HomeActions,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+    ) {
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Filled.Shield,
+            label = stringResource(R.string.superuser),
+            count = summary.superuserCount,
+            onClick = actions.onSuperuserClick,
+        )
+        SummaryCard(
+            modifier = Modifier.weight(1f),
+            icon = Icons.Filled.Extension,
+            label = stringResource(R.string.home_summary_modules),
+            count = summary.moduleCount,
+            onClick = actions.onModulesClick,
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    count: Int,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        onClick = onClick,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = count.toString(),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

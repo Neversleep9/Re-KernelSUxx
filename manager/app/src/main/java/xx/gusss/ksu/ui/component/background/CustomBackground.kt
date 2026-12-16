@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,9 +50,9 @@ import kotlinx.coroutines.withContext
  */
 object CustomBackground {
     const val MAX_DIMENSION = 2048
-    const val DEFAULT_BLUR = 18f
+    const val DEFAULT_BLUR = 6f
     const val MAX_BLUR = 50f
-    const val DEFAULT_DIM = 0.32f
+    const val DEFAULT_DIM = 0.15f
     const val MAX_DIM = 0.8f
 
     private const val FILE_NAME = "custom_background.jpg"
@@ -117,6 +118,52 @@ object CustomBackground {
     fun remove(context: Context) {
         runCatching { file(context).delete() }
         clearCache()
+    }
+
+    /**
+     * Vibrant accent color derived from the stored background, as an ARGB
+     * int, or 0 when no usable color is found. Pixels of a small copy are
+     * bucketed by hue and scored by saturation, so a pink blossom image
+     * yields a pink seed instead of a muddy average. Must be called off
+     * the main thread.
+     */
+    fun extractAccentColor(context: Context): Int {
+        val source = file(context)
+        if (!source.isFile) return 0
+        val bitmap = decodeSampled(source, 96) ?: return 0
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return 0
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        // 24 hue buckets; each accumulates saturation-weighted RGB sums.
+        val buckets = Array(24) { DoubleArray(4) } // weight, r, g, b
+        val hsv = FloatArray(3)
+        for (pixel in pixels) {
+            android.graphics.Color.colorToHSV(pixel, hsv)
+            val saturation = hsv[1]
+            val value = hsv[2]
+            // Skip near-gray, near-black and blown-out pixels: they carry
+            // no usable accent hue.
+            if (saturation < 0.25f || value < 0.15f || value > 0.98f) continue
+            val bucket = buckets[((hsv[0] / 15f).toInt()).coerceIn(0, 23)]
+            val weight = saturation * saturation * (1f - kotlin.math.abs(value - 0.65f))
+            bucket[0] += weight
+            bucket[1] += weight * android.graphics.Color.red(pixel)
+            bucket[2] += weight * android.graphics.Color.green(pixel)
+            bucket[3] += weight * android.graphics.Color.blue(pixel)
+        }
+        val best = buckets.maxByOrNull { it[0] } ?: return 0
+        if (best[0] <= 0.0) return 0
+        val red = (best[1] / best[0]).roundToInt().coerceIn(0, 255)
+        val green = (best[2] / best[0]).roundToInt().coerceIn(0, 255)
+        val blue = (best[3] / best[0]).roundToInt().coerceIn(0, 255)
+        // Normalize lightness so the seed works as a palette key color in
+        // both dark and light themes.
+        android.graphics.Color.RGBToHSV(red, green, blue, hsv)
+        hsv[1] = hsv[1].coerceIn(0.45f, 0.9f)
+        hsv[2] = hsv[2].coerceIn(0.5f, 0.9f)
+        return android.graphics.Color.HSVToColor(hsv)
     }
 
     /**
@@ -337,6 +384,22 @@ fun CustomBackgroundLayer(
                 .background(
                     (if (darkTheme) Color.Black else Color.White)
                         .copy(alpha = dim.coerceIn(0f, CustomBackground.MAX_DIM))
+                )
+        )
+        // Soft scrim behind the title area and the bottom bar, like the
+        // concept mockups, so headings stay readable on bright images
+        // even when the user sets the overlay slider to 0.
+        val scrim = if (darkTheme) Color.Black else Color.White
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to scrim.copy(alpha = 0.28f),
+                        0.30f to Color.Transparent,
+                        0.85f to Color.Transparent,
+                        1f to scrim.copy(alpha = 0.20f),
+                    )
                 )
         )
     }

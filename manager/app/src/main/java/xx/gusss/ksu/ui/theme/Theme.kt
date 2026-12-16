@@ -2,6 +2,7 @@ package xx.gusss.ksu.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -122,18 +123,20 @@ fun KernelSUTheme(
     content: @Composable () -> Unit
 ) {
 
-    when (uiMode) {
-        UiMode.Miuix -> MiuixKernelSUTheme(
-            appSettings = appSettings,
-            glassBackground = glassBackground,
-            content = content
-        )
+    CompositionLocalProvider(LocalGlassBackground provides glassBackground) {
+        when (uiMode) {
+            UiMode.Miuix -> MiuixKernelSUTheme(
+                appSettings = appSettings,
+                glassBackground = glassBackground,
+                content = content
+            )
 
-        UiMode.Material -> MaterialKernelSUTheme(
-            appSettings = appSettings,
-            glassBackground = glassBackground,
-            content = content
-        )
+            UiMode.Material -> MaterialKernelSUTheme(
+                appSettings = appSettings,
+                glassBackground = glassBackground,
+                content = content
+            )
+        }
     }
 }
 
@@ -148,6 +151,9 @@ fun isInDarkTheme(): Boolean {
 }
 
 val LocalColorMode = staticCompositionLocalOf { 0 }
+
+/** True while a custom background image is set and glass surfaces apply. */
+val LocalGlassBackground = staticCompositionLocalOf { false }
 
 val LocalEnableBlur = staticCompositionLocalOf { false }
 

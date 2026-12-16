@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
+import xx.gusss.ksu.ui.component.background.CustomBackground
 import xx.gusss.ksu.ui.component.background.CustomBackgroundLayer
 import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundBitmap
 import xx.gusss.ksu.ui.component.bottombar.BottomBar
@@ -106,11 +107,13 @@ import xx.gusss.ksu.ui.screen.sulog.SulogScreen
 import xx.gusss.ksu.ui.screen.superuser.SuperUserPager
 import xx.gusss.ksu.ui.screen.template.AppProfileTemplateScreen
 import xx.gusss.ksu.ui.screen.templateeditor.TemplateEditorScreen
+import xx.gusss.ksu.ui.theme.ColorMode
 import xx.gusss.ksu.ui.theme.KernelSUTheme
 import xx.gusss.ksu.ui.theme.LocalColorMode
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
 import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBar
 import xx.gusss.ksu.ui.theme.LocalEnableNavigationBadge
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 import xx.gusss.ksu.ui.theme.LocalModuleDescriptionMaxLines
 import xx.gusss.ksu.ui.util.LocalPageBackdrop
 import xx.gusss.ksu.ui.util.getSuperuserCount
@@ -169,6 +172,24 @@ class MainActivity : ComponentActivity() {
                 blur = uiState.customBackgroundBlur,
                 onInvalid = viewModel::clearCustomBackground,
             )
+            // Accent follows the background image (pink blossom, sunset, ...)
+            // unless the user picked an explicit key color. Monet mode is
+            // forced for the derived seed so both themes actually use it;
+            // the stored theme settings themselves are never rewritten.
+            val effectiveAppSettings = if (
+                backgroundBitmap != null &&
+                appSettings.keyColor == 0 &&
+                uiState.customBackgroundAccent != 0
+            ) {
+                appSettings.copy(
+                    keyColor = uiState.customBackgroundAccent,
+                    colorMode = ColorMode.fromValue(
+                        appSettings.colorMode.toMonetMode()
+                    ),
+                )
+            } else {
+                appSettings
+            }
 
             DisposableEffect(darkMode) {
                 enableEdgeToEdge(
@@ -187,6 +208,16 @@ class MainActivity : ComponentActivity() {
 
             val navigator = rememberNavigator(Route.Main)
             val context = LocalContext.current
+            // Backgrounds imported before accent extraction existed get
+            // their seed derived once, on first load.
+            LaunchedEffect(uiState.customBackgroundVersion, uiState.customBackgroundAccent) {
+                if (uiState.customBackgroundVersion != 0L && uiState.customBackgroundAccent == 0) {
+                    val accent = withContext(Dispatchers.IO) {
+                        CustomBackground.extractAccentColor(context)
+                    }
+                    if (accent != 0) viewModel.setCustomBackgroundAccent(accent)
+                }
+            }
             val uriHandler = LocalUriHandler.current
             val systemDensity = LocalDensity.current
             val density = remember(systemDensity, uiState.pageScale) {
@@ -205,14 +236,14 @@ class MainActivity : ComponentActivity() {
                 },
                 LocalNavigator provides navigator,
                 LocalDensity provides density,
-                LocalColorMode provides appSettings.colorMode.value,
+                LocalColorMode provides effectiveAppSettings.colorMode.value,
                 LocalEnableBlur provides uiState.enableBlur,
                 LocalEnableFloatingBottomBar provides uiState.enableFloatingBottomBar,
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
                 LocalUiMode provides uiMode,
             ) {
-                KernelSUTheme(appSettings = appSettings, uiMode = uiMode, glassBackground = backgroundBitmap != null) {
+                KernelSUTheme(appSettings = effectiveAppSettings, uiMode = uiMode, glassBackground = backgroundBitmap != null) {
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
                             NavSwipeDirection.RightToLeft
@@ -407,6 +438,7 @@ fun MainScreen(
     val interceptPagerGestures = pagerMode == PagerInterceptionMode.CrossAxis
 
     val enableNavigationBadge = LocalEnableNavigationBadge.current
+    val glassBackground = LocalGlassBackground.current
     val badgeEnabled = enableNavigationBadge && isFullFeatured
     val moduleViewModel = viewModel<ModuleViewModel>()
     val moduleUiState by moduleViewModel.uiState.collectAsStateWithLifecycle()
@@ -538,7 +570,11 @@ fun MainScreen(
 
             when (uiMode) {
                 UiMode.Material -> androidx.compose.material3.Scaffold(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = if (glassBackground) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    }
                 ) {
                     Row {
                         if (materialRailState != null) {
@@ -579,7 +615,11 @@ fun MainScreen(
             when (uiMode) {
                 UiMode.Material -> androidx.compose.material3.Scaffold(
                     bottomBar = bottomBar,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    containerColor = if (glassBackground) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    }
                 ) { innerPadding ->
                     pagerContent(innerPadding.calculateBottomPadding())
                 }

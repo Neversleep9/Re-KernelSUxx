@@ -42,6 +42,14 @@ class MainActivityViewModel(
     fun clearCustomBackground() {
         if (settingRepo.customBackgroundVersion != 0L) {
             settingRepo.customBackgroundVersion = 0L
+            settingRepo.customBackgroundAccent = 0
+        }
+    }
+
+    /** Accent seed derived from the background image (backfilled on load). */
+    fun setCustomBackgroundAccent(accent: Int) {
+        if (settingRepo.customBackgroundAccent != accent) {
+            settingRepo.customBackgroundAccent = accent
         }
     }
 
@@ -62,6 +70,7 @@ class MainActivityViewModel(
             customBackgroundVersion = settingRepo.customBackgroundVersion,
             customBackgroundBlur = settingRepo.customBackgroundBlur,
             customBackgroundDim = settingRepo.customBackgroundDim,
+            customBackgroundAccent = settingRepo.customBackgroundAccent,
             uiMode = UiMode.fromValue(settingRepo.uiMode),
         )
     }
@@ -78,6 +87,7 @@ class MainActivityViewModel(
             "custom_background_version",
             "custom_background_blur",
             "custom_background_dim",
+            "custom_background_accent",
             "enable_blur",
             "enable_floating_bottom_bar",
             "enable_navigation_badge",

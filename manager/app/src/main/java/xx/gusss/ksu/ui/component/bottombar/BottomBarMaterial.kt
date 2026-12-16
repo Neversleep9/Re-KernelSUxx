@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.LocalMainPagerState
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 
 @Composable
 fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
@@ -47,7 +48,13 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
     val items = pages.map { allItems[it] }
 
     ShortNavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // Slightly stronger tint than the cards so the bar reads as the
+        // concept's floating glass pill over bright parts of the image.
+        containerColor = if (LocalGlassBackground.current) {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
         windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
             WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
         )

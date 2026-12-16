@@ -70,6 +70,7 @@ import xx.gusss.ksu.ui.component.liquid.rememberCombinedBackdrop
 import xx.gusss.ksu.ui.component.liquid.vibrancy
 import xx.gusss.ksu.ui.component.miuix.animation.DampedDragAnimation
 import xx.gusss.ksu.ui.component.miuix.animation.InteractiveHighlight
+import xx.gusss.ksu.ui.theme.LocalGlassBackground
 import xx.gusss.ksu.ui.theme.isInDarkTheme
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
@@ -194,7 +195,15 @@ fun FloatingBottomBar(
     val accentColor = MiuixTheme.colorScheme.primary
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
-    val containerColor = if (isBlurEnabled) surfaceContainer.copy(0.4f) else surfaceContainer
+    val glassBackground = LocalGlassBackground.current
+    val containerColor = when {
+        // Over a custom background the pill stays translucent glass even
+        // without the backdrop shader; the baked-blur image shows through.
+        glassBackground && isBlurEnabled -> surfaceContainer.copy(alpha = 0.34f)
+        glassBackground -> surfaceContainer.copy(alpha = 0.45f)
+        isBlurEnabled -> surfaceContainer.copy(0.4f)
+        else -> surfaceContainer
+    }
 
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
