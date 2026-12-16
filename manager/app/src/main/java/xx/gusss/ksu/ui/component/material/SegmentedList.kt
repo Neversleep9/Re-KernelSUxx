@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -141,9 +142,20 @@ fun SegmentedColumn(
                                 color = colorScheme.outlineVariant.copy(alpha = 0.6f),
                             )
                         }
+                        // Every state shape must be square, not just the
+                        // default: the expressive morph spring between a
+                        // 0.dp shape and the large default pressed/selected
+                        // shapes extrapolates below zero and crashes at
+                        // draw with a negative corner size.
                         CompositionLocalProvider(
-                            LocalListItemShapes provides ListItemDefaults.segmentedShapes(0, 1)
-                                .copy(shape = RoundedCornerShape(0.dp)),
+                            LocalListItemShapes provides ListItemShapes(
+                                shape = RectangleShape,
+                                selectedShape = RectangleShape,
+                                pressedShape = RectangleShape,
+                                focusedShape = RectangleShape,
+                                hoveredShape = RectangleShape,
+                                draggedShape = RectangleShape,
+                            ),
                         ) {
                             itemContent()
                         }
@@ -261,9 +273,14 @@ fun SegmentedColumn(
                             dpSpring, label = "SegmentedGap"
                         )
 
+                        // The radius spring can overshoot below zero when
+                        // retargeted mid-animation; RoundedCornerShape
+                        // rejects negative corners at draw time.
                         val shape = RoundedCornerShape(
-                            topStart = topRadius, topEnd = topRadius,
-                            bottomStart = bottomRadius, bottomEnd = bottomRadius
+                            topStart = topRadius.coerceAtLeast(0.dp),
+                            topEnd = topRadius.coerceAtLeast(0.dp),
+                            bottomStart = bottomRadius.coerceAtLeast(0.dp),
+                            bottomEnd = bottomRadius.coerceAtLeast(0.dp)
                         )
 
                         Box(
