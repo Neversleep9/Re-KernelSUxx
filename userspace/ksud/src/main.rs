@@ -11,6 +11,8 @@
     clippy::redundant_field_names
 )]
 
+#[cfg(target_os = "android")]
+mod anykernel3;
 mod apk_sign;
 mod assets;
 mod boot_hide;
