@@ -1,7 +1,7 @@
 package xx.gusss.ksu.ui.screen.settings
 
 import android.os.Build
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Palette
@@ -99,7 +98,6 @@ fun SettingPagerMiuix(
     // appear after a category is opened. Null means the root page.
     var auroraCategory by rememberSaveable { mutableStateOf<String?>(null) }
     fun showCategory(category: String) = !aurora || auroraCategory == category
-    BackHandler(enabled = aurora && auroraCategory != null) { auroraCategory = null }
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -142,7 +140,6 @@ fun SettingPagerMiuix(
                         AuroraSettingsHeader(
                             selected = auroraCategory,
                             onSelect = { auroraCategory = it },
-                            onBack = { auroraCategory = null },
                         )
                     }
                     if (showCategory("modules")) {
@@ -619,7 +616,6 @@ private data class AuroraCategory(
 private fun AuroraSettingsHeader(
     selected: String?,
     onSelect: (String) -> Unit,
-    onBack: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -690,33 +686,6 @@ private fun AuroraSettingsHeader(
             Color(0xFFFF9F0A),
         ),
     )
-    val openCategory = categories.firstOrNull { it.key == selected }
-    if (openCategory != null) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onBack,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.settings),
-                    modifier = Modifier.size(22.dp),
-                    tint = colorScheme.onSurface,
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(openCategory.titleRes),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
-                )
-            }
-        }
-        return
-    }
     categories.chunked(2).forEach { row ->
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -724,7 +693,19 @@ private fun AuroraSettingsHeader(
         ) {
             row.forEach { category ->
                 Card(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (category.key == selected) {
+                                Modifier.border(
+                                    1.5.dp,
+                                    colorScheme.primary,
+                                    RoundedCornerShape(16.dp),
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
                     onClick = { onSelect(category.key) },
                 ) {
                     Column(
