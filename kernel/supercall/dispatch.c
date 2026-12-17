@@ -459,8 +459,10 @@ static int do_get_wrapper_fd(void __user *arg) {
 /*
  * Legacy proxy for KSU_MARK_GET; alpha has no tracepoint process
  * marking, so there is no real mark to report. Without
- * CONFIG_KSU_SUSFS the result is 1 iff the target pid has seccomp
- * disabled, 0 otherwise, and -ESRCH if the task is not found.
+ * CONFIG_KSU_SUSFS the result is 1 iff the target pid is one of
+ * ours: seccomp disabled, or tagged managed at setresuid time now
+ * that the manager and root-allowed apps keep their filter. 0
+ * otherwise, and -ESRCH if the task is not found.
  */
 static int ksu_get_task_mark_proxy(pid_t pid)
 {
@@ -474,7 +476,8 @@ static int ksu_get_task_mark_proxy(pid_t pid)
 		return -ESRCH;
 	}
 
-	ret = !task->seccomp.mode;
+	ret = !task->seccomp.mode ||
+	      test_ti_thread_flag(task_thread_info(task), TIF_KSU_MANAGED);
 	rcu_read_unlock();
 
 	return ret;

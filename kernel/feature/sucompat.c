@@ -92,13 +92,15 @@ static __always_inline bool is_su_allowed(const void **ptr_to_check)
 #endif // KSU_CAN_USE_JUMP_LABEL
 #endif
 
+	// pass through tagged task from setuid hook; the manager and
+	// root-allowed apps keep their seccomp filter now, so this tag
+	// has to be checked before the seccomp gate below
+	if (test_thread_flag(TIF_KSU_MANAGED))
+		goto check_ptr;
+
 	// put ret hot on insn pipeline
 	if (likely(ksu_is_seccomp_enabled()))
 		return false;
-
-	// pass through tagged task from setuid hook
-	if (test_thread_flag(TIF_KSU_MANAGED))
-		goto check_ptr;
 
 #ifdef CONFIG_KSU_ENABLE_FULL_UID_CHECKS
 	if (!ksu_is_allow_uid_for_current(current_uid().val))
@@ -124,9 +126,9 @@ uid_check:
 	 __builtin_unreachable();
 #else /* default behavior */
 	/**
-	 * NOTE: shell has its seccomp disabled, so we only need
-	 * to check for this thing. short-circuit if not shell! 
-	 * as we allow apps on setuid lsm by disabling seccomp
+	 * NOTE: shell has no seccomp, and allowed apps were already
+	 * passed through by the managed tag above, so we only need
+	 * to check for this thing. short-circuit if not shell!
 	 */
 	if (likely(uid != 2000))
 		goto check_ptr;

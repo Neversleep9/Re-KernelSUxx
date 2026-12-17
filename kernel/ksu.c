@@ -59,6 +59,7 @@
 #include "infra/su_mount_ns.h"
 #include "infra/file_wrapper.h"
 #include "infra/event_queue.h"
+#include "infra/seccomp_cache.h"
 #include "feature/adb_root.h"
 #include "feature/kernel_umount.h"
 #include "feature/selinux_hide.h"
@@ -127,6 +128,7 @@
 #include "infra/su_mount_ns.c"
 #include "infra/file_wrapper.c"
 #include "infra/event_queue.c"
+#include "infra/seccomp_cache.c"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0) && defined(CONFIG_KALLSYMS_ALL) && defined(CONFIG_MODULES)
 #define KSU_CAN_USE_MODULE_BLACKLIST
