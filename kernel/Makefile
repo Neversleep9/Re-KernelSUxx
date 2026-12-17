@@ -16,8 +16,8 @@ $(info -- MDIR: $(MDIR))
 CFLAGS_ksu.o += -DKSU_VERSION=32733
 
 KSU_PACKAGE_NAME := xx.gusss.ksu
-KSU_EXPECTED_SIZE := 0x033b
-KSU_EXPECTED_HASH := c371061b19d8c7d7d6133c6a9bafe198fa944e50c1b31c9d8daa8d7f1fc2d2d6
+KSU_EXPECTED_SIZE := 0x0363
+KSU_EXPECTED_HASH := 4359c171f32543394cbc23ef908c4bb94cad7c8087002ba164c8230948c21549
 
 $(info -- KernelSU Manager package name: $(KSU_PACKAGE_NAME))
 $(info -- KernelSU Manager signature size: $(KSU_EXPECTED_SIZE))
