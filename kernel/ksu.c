@@ -152,6 +152,11 @@
 #if defined(CONFIG_ARM64) && defined(CONFIG_KALLSYMS)
 #include "hook/arm64/patch_memory.c"
 #endif
+#if defined(CONFIG_ARM)
+/* mount_view_filter needs ksu_patch_text on ARM32 too; no kallsyms
+ * dependency in the arm32 implementation, so don't gate on it. */
+#include "hook/arm32/patch_memory.c"
+#endif
 #include "feature/mount_view_filter.c"
 #include "runtime/boot_event.c"
 #ifdef CONFIG_KSU_DEBUG
