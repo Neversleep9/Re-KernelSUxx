@@ -84,6 +84,16 @@ fun SettingPager(
         onSetCustomBackgroundBlur = viewModel::setCustomBackgroundBlur,
         onSetCustomBackgroundDim = viewModel::setCustomBackgroundDim,
         onSetCustomBackgroundGlassOpacity = viewModel::setCustomBackgroundGlassOpacity,
+        onSetAppLanguage = viewModel::setAppLanguage,
+        onSetAlternateIcon = viewModel::setAlternateIcon,
+        onSetSimpleMode = viewModel::setSimpleMode,
+        onSetHomeCardIcons = viewModel::setHomeCardIcons,
+        onSetProgressiveBlurRadius = viewModel::setProgressiveBlurRadius,
+        onBackupAllowlist = viewModel::backupAllowlist,
+        onRestoreAllowlist = viewModel::restoreAllowlist,
+        onAddUmountPath = viewModel::addUmountPath,
+        onRemoveUmountPath = viewModel::removeUmountPath,
+        onWipeUmountPaths = viewModel::wipeUmountPaths,
     )
 
     when (LocalUiMode.current) {

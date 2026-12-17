@@ -23,6 +23,9 @@ import xx.gusss.ksu.ui.theme.ColorMode
 import xx.gusss.ksu.ui.theme.GLASS_OPACITY_DEFAULT
 import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MAX
 import xx.gusss.ksu.ui.theme.GLASS_OPACITY_MIN
+import xx.gusss.ksu.ui.util.execKsud
+import xx.gusss.ksu.ui.util.getRootShell
+import java.io.File
 
 class SettingsViewModel(
     private val repo: SettingsRepository = SettingsRepositoryImpl()
@@ -150,6 +153,12 @@ class SettingsViewModel(
                     autoJailbreak = autoJailbreak,
                     useSoftReboot = useSoftReboot,
                     isLateLoadMode = isLateLoadMode,
+                    appLanguage = repo.appLanguage,
+                    alternateIcon = repo.alternateIcon,
+                    simpleMode = repo.simpleMode,
+                    homeCardIcons = repo.homeCardIcons,
+                    progressiveBlurRadius = repo.progressiveBlurRadius,
+                    umountPaths = repo.umountPaths.sorted(),
                 )
             }
         }
@@ -283,6 +292,129 @@ class SettingsViewModel(
     fun setModuleDescriptionMaxLines(lines: Int) {
         repo.moduleDescriptionMaxLines = lines
         _uiState.update { it.copy(moduleDescriptionMaxLines = lines) }
+    }
+
+    fun setAppLanguage(tag: String) {
+        repo.appLanguage = tag
+        _uiState.update { it.copy(appLanguage = tag) }
+    }
+
+    fun setAlternateIcon(enabled: Boolean) {
+        repo.alternateIcon = enabled
+        _uiState.update { it.copy(alternateIcon = enabled) }
+    }
+
+    fun setSimpleMode(enabled: Boolean) {
+        repo.simpleMode = enabled
+        _uiState.update { it.copy(simpleMode = enabled) }
+    }
+
+    fun setHomeCardIcons(enabled: Boolean) {
+        repo.homeCardIcons = enabled
+        _uiState.update { it.copy(homeCardIcons = enabled) }
+    }
+
+    fun setProgressiveBlurRadius(radius: Float) {
+        repo.progressiveBlurRadius = radius
+        _uiState.update { it.copy(progressiveBlurRadius = repo.progressiveBlurRadius) }
+    }
+
+    fun backupAllowlist(uri: Uri) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    // The kernel file is root-only; stage it through the
+                    // root shell into app cache, then copy to the picked
+                    // document. The staged copy is always removed.
+                    val staged = File(ksuApp.cacheDir, "allowlist_backup.tmp")
+                    try {
+                        val copied = getRootShell().newJob()
+                            .add("cp /data/adb/ksu/.allowlist ${staged.absolutePath} && chmod 600 ${staged.absolutePath}")
+                            .exec().isSuccess
+                        if (!copied || !staged.isFile) return@runCatching false
+                        val out = ksuApp.contentResolver.openOutputStream(uri, "wt")
+                            ?: return@runCatching false
+                        out.use { sink -> staged.inputStream().use { it.copyTo(sink) } }
+                        true
+                    } finally {
+                        staged.delete()
+                    }
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                ksuApp,
+                if (ok) R.string.allowlist_backup_done else R.string.allowlist_backup_failed,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    fun restoreAllowlist(uri: Uri) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    ksuApp.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                        Natives.restoreAllowlistFromFd(pfd.fd, IntArray(1))
+                    } ?: Natives.ALLOWLIST_RESTORE_INVALID_FILE
+                }.getOrDefault(Natives.ALLOWLIST_RESTORE_IO_ERROR)
+            }
+            val message = when (result) {
+                Natives.ALLOWLIST_RESTORE_SUCCESS -> R.string.allowlist_restore_done
+                Natives.ALLOWLIST_RESTORE_INVALID_FILE -> R.string.allowlist_restore_invalid
+                Natives.ALLOWLIST_RESTORE_UNSUPPORTED_VERSION -> R.string.allowlist_restore_unsupported
+                else -> R.string.allowlist_restore_failed
+            }
+            Toast.makeText(ksuApp, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun addUmountPath(path: String, flags: Int) {
+        val clean = path.trim()
+        if (!clean.startsWith("/") || clean.any { it.isWhitespace() || it == '|' || it == '\'' }) {
+            Toast.makeText(ksuApp, R.string.umount_invalid_path, Toast.LENGTH_LONG).show()
+            return
+        }
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                execKsud("kernel umount add '$clean' --flags $flags", true)
+            }
+            if (ok) {
+                repo.umountPaths = repo.umountPaths.filterNot { it.substringBefore('|') == clean }
+                    .toSet() + "$clean|$flags"
+                _uiState.update { it.copy(umountPaths = repo.umountPaths.sorted()) }
+            } else {
+                Toast.makeText(ksuApp, R.string.umount_op_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun removeUmountPath(entry: String) {
+        val path = entry.substringBefore('|')
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                execKsud("kernel umount del '$path'", true)
+            }
+            if (ok) {
+                repo.umountPaths = repo.umountPaths - entry
+                _uiState.update { it.copy(umountPaths = repo.umountPaths.sorted()) }
+            } else {
+                Toast.makeText(ksuApp, R.string.umount_op_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun wipeUmountPaths() {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                execKsud("kernel umount wipe", true)
+            }
+            if (ok) {
+                repo.umountPaths = emptySet()
+                _uiState.update { it.copy(umountPaths = emptyList()) }
+            } else {
+                Toast.makeText(ksuApp, R.string.umount_op_failed, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     fun importCustomBackground(uri: Uri) {

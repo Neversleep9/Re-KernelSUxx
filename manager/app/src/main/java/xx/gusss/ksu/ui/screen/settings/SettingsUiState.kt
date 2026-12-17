@@ -79,7 +79,15 @@ data class SettingsUiState(
     val autoJailbreak: Boolean = false,
 
     // Soft Reboot
-    val useSoftReboot: Boolean = false
+    val useSoftReboot: Boolean = false,
+
+    val appLanguage: String = "",
+    val alternateIcon: Boolean = false,
+    val simpleMode: Boolean = false,
+    val homeCardIcons: Boolean = true,
+    val progressiveBlurRadius: Float = 25f,
+    /** "path|flags" entries added from the manager umount UI. */
+    val umountPaths: List<String> = emptyList()
 )
 
 @Immutable
@@ -108,4 +116,14 @@ data class SettingsScreenActions(
     val onSetCustomBackgroundBlur: (Float) -> Unit,
     val onSetCustomBackgroundDim: (Float) -> Unit,
     val onSetCustomBackgroundGlassOpacity: (Float) -> Unit,
+    val onSetAppLanguage: (String) -> Unit,
+    val onSetAlternateIcon: (Boolean) -> Unit,
+    val onSetSimpleMode: (Boolean) -> Unit,
+    val onSetHomeCardIcons: (Boolean) -> Unit,
+    val onSetProgressiveBlurRadius: (Float) -> Unit,
+    val onBackupAllowlist: (Uri) -> Unit,
+    val onRestoreAllowlist: (Uri) -> Unit,
+    val onAddUmountPath: (String, Int) -> Unit,
+    val onRemoveUmountPath: (String) -> Unit,
+    val onWipeUmountPaths: () -> Unit,
 )

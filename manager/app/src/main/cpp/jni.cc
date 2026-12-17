@@ -7,7 +7,10 @@
 #include <sys/wait.h>
 
 #include <android/log.h>
+#include <cerrno>
+#include <cstdint>
 #include <cstring>
+#include <vector>
 
 #include "ksu.h"
 #include "logging.h"
@@ -336,6 +339,157 @@ Java_xx_gusss_ksu_Natives_setAppProfile(JNIEnv *env, jobject clazz, jobject prof
 
     return set_app_profile(&p);
 }
+// Allowlist backup restore: parse the on-disk .allowlist format
+// (magic + version + fixed-size app_profile records, same layout the
+// kernel writes) and validate every profile before applying any of
+// them, so a truncated or crafted file cannot half-restore.
+namespace {
+
+constexpr uint32_t kAllowlistFileMagic = 0x7f4b5355;
+constexpr size_t kAllowlistHeaderSize = 8;
+constexpr uint32_t kAllowlistMinVersion = 2;
+constexpr size_t kAppProfileSizePreV4 = 776;
+constexpr size_t kMaxAllowlistProfiles = 65535;
+
+enum AllowlistRestoreResult {
+    kAllowlistRestoreSuccess = 0,
+    kAllowlistRestoreInvalidFile = 1,
+    kAllowlistRestoreUnsupportedVersion = 2,
+    kAllowlistRestoreIoError = 3,
+    kAllowlistRestoreProfileError = 4,
+};
+
+enum ExactReadResult {
+    kExactReadError = -2,
+    kExactReadPartial = -1,
+    kExactReadEof = 0,
+    kExactReadComplete = 1,
+};
+
+uint32_t ReadLe32(const unsigned char *data) {
+    return (uint32_t) data[0] |
+           ((uint32_t) data[1] << 8) |
+           ((uint32_t) data[2] << 16) |
+           ((uint32_t) data[3] << 24);
+}
+
+int ReadExact(int fd, void *buffer, size_t length) {
+    size_t offset = 0;
+    while (offset < length) {
+        ssize_t count = read(fd, (char *) buffer + offset, length - offset);
+        if (count > 0) {
+            offset += (size_t) count;
+            continue;
+        }
+        if (count == 0) {
+            return offset == 0 ? kExactReadEof : kExactReadPartial;
+        }
+        if (errno != EINTR) {
+            return kExactReadError;
+        }
+    }
+    return kExactReadComplete;
+}
+
+bool SerializedBoolValid(const bool *value) {
+    return *(const unsigned char *) value <= 1;
+}
+
+void MigrateAllowlistProfile(uint32_t version, app_profile *profile) {
+    if (version == 2 && profile->allow_su &&
+        strncmp(profile->rp_config.profile.selinux_domain, "u:r:su:s0",
+                sizeof(profile->rp_config.profile.selinux_domain)) == 0) {
+        memset(profile->rp_config.profile.selinux_domain, 0,
+               sizeof(profile->rp_config.profile.selinux_domain));
+        strncpy(profile->rp_config.profile.selinux_domain, "u:r:ksu:s0",
+                sizeof(profile->rp_config.profile.selinux_domain) - 1);
+    }
+    if (version < KSU_APP_PROFILE_VER && profile->allow_su) {
+        profile->rp_config.profile.flags = FLAG_KSU_NO_NEW_PRIVS;
+    }
+    profile->version = KSU_APP_PROFILE_VER;
+}
+
+bool AllowlistProfileValid(const app_profile *profile) {
+    if (!SerializedBoolValid(&profile->allow_su) ||
+        memchr(profile->key, '\0', sizeof(profile->key)) == nullptr ||
+        profile->key[0] == '\0' || profile->curr_uid < 0) {
+        return false;
+    }
+    if (profile->allow_su) {
+        const root_profile *root = &profile->rp_config.profile;
+        return SerializedBoolValid(&profile->rp_config.use_default) &&
+               memchr(profile->rp_config.template_name, '\0',
+                      sizeof(profile->rp_config.template_name)) != nullptr &&
+               root->groups_count <= KSU_MAX_GROUPS &&
+               root->namespaces >= 0 && root->namespaces <= 2 &&
+               root->selinux_domain[0] != '\0' &&
+               memchr(root->selinux_domain, '\0', sizeof(root->selinux_domain)) != nullptr;
+    }
+    return SerializedBoolValid(&profile->nrp_config.use_default) &&
+           SerializedBoolValid(&profile->nrp_config.profile.umount_modules);
+}
+
+}  // namespace
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_xx_gusss_ksu_Natives_restoreAllowlistFromFd(JNIEnv *env, jobject, jint fd,
+                                                 jintArray failedUid) {
+    unsigned char header[kAllowlistHeaderSize];
+    int read_result = ReadExact(fd, header, sizeof(header));
+    if (read_result == kExactReadError) {
+        return kAllowlistRestoreIoError;
+    }
+    if (read_result != kExactReadComplete ||
+        ReadLe32(header) != kAllowlistFileMagic) {
+        return kAllowlistRestoreInvalidFile;
+    }
+
+    uint32_t version = ReadLe32(header + sizeof(uint32_t));
+    if (version < kAllowlistMinVersion || version > KSU_APP_PROFILE_VER) {
+        return kAllowlistRestoreUnsupportedVersion;
+    }
+    size_t profile_size = version < KSU_APP_PROFILE_VER
+                          ? kAppProfileSizePreV4
+                          : sizeof(app_profile);
+
+    std::vector<app_profile> profiles;
+    while (true) {
+        app_profile profile = {};
+        read_result = ReadExact(fd, &profile, profile_size);
+        if (read_result == kExactReadEof) {
+            break;
+        }
+        if (read_result == kExactReadError) {
+            return kAllowlistRestoreIoError;
+        }
+        if (read_result != kExactReadComplete ||
+            profiles.size() >= kMaxAllowlistProfiles) {
+            return kAllowlistRestoreInvalidFile;
+        }
+        if (!SerializedBoolValid(&profile.allow_su)) {
+            return kAllowlistRestoreInvalidFile;
+        }
+        MigrateAllowlistProfile(version, &profile);
+        if (!AllowlistProfileValid(&profile)) {
+            return kAllowlistRestoreInvalidFile;
+        }
+        profiles.push_back(profile);
+    }
+
+    for (const app_profile &profile : profiles) {
+        if (!set_app_profile(&profile)) {
+            if (failedUid != nullptr && env->GetArrayLength(failedUid) > 0) {
+                jint uid = profile.curr_uid;
+                env->SetIntArrayRegion(failedUid, 0, 1, &uid);
+            }
+            return kAllowlistRestoreProfileError;
+        }
+    }
+    return kAllowlistRestoreSuccess;
+}
+
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_xx_gusss_ksu_Natives_uidShouldUmount(JNIEnv *env, jobject thiz, jint uid) {

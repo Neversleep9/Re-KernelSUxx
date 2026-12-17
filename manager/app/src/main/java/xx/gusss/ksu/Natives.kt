@@ -70,6 +70,20 @@ object Natives {
     external fun setAppProfile(profile: Profile?): Boolean
 
     /**
+     * Restore an allowlist backup (the kernel .allowlist file format) from
+     * an open file descriptor. Every profile is validated in native code
+     * before any is applied. Returns one of the ALLOWLIST_RESTORE_* codes;
+     * on profile error [failedUid] receives the offending uid.
+     */
+    external fun restoreAllowlistFromFd(fd: Int, failedUid: IntArray): Int
+
+    const val ALLOWLIST_RESTORE_SUCCESS = 0
+    const val ALLOWLIST_RESTORE_INVALID_FILE = 1
+    const val ALLOWLIST_RESTORE_UNSUPPORTED_VERSION = 2
+    const val ALLOWLIST_RESTORE_IO_ERROR = 3
+    const val ALLOWLIST_RESTORE_PROFILE_ERROR = 4
+
+    /**
      * `su` compat mode can be disabled temporarily.
      *  0: disabled
      *  1: enabled
