@@ -46,6 +46,8 @@
 #define __PT_PARM2_SYSCALL_REG __PT_PARM2_REG
 #define __PT_PARM3_SYSCALL_REG __PT_PARM3_REG
 #define __PT_PARM4_SYSCALL_REG __PT_PARM4_REG
+#define __PT_PARM5_REG uregs[4]
+#define __PT_PARM6_REG uregs[5]
 #define __PT_PARM5_SYSCALL_REG uregs[4]
 #define __PT_PARM6_SYSCALL_REG uregs[5]
 #define __PT_PARM7_SYSCALL_REG uregs[6]
@@ -53,12 +55,18 @@
 #define __PT_FP_REG uregs[11]	/* Works only with CONFIG_FRAME_POINTER */
 #define __PT_RC_REG uregs[0]
 #define __PT_SP_REG uregs[13]
-#define __PT_IP_REG uregs[12]
+#define __PT_IP_REG uregs[15]	/* ARM_pc; uregs[12] is ip, the scratch reg */
+/* No orig_syscall slot on ARM: r7 carries the syscall number on entry
+ * (see syscall_get_nr), but handlers may have overwritten it by the
+ * time a kprobe reads it. Only valid at syscall entry. */
+#define __PT_ORIG_SYSCALL_REG uregs[7]
 
 #define REBOOT_SYMBOL "sys_reboot"
 #define SYS_READ_SYMBOL "sys_read"
 #define SYS_EXECVE_SYMBOL "sys_execve"
-#define SYS_NEWFSTAT_SYMBOL "sys_newfstat"
+/* ARM has no sys_newfstat; fstat64 is the native stat syscall. */
+#define SYS_FSTAT_SYMBOL "sys_fstat64"
+#define SYS_NEWFSTAT_SYMBOL "sys_fstat64"
 #define SYS_FSTAT64_SYMBOL "sys_fstat64"
 
 #elif defined(__x86_64__)
@@ -117,8 +125,10 @@
 #define SYS_READ_SYMBOL "sys_read"
 #undef SYS_EXECVE_SYMBOL
 #define SYS_EXECVE_SYMBOL "sys_execve"
+#if !defined(__arm__)
 #undef SYS_NEWFSTAT_SYMBOL
 #define SYS_NEWFSTAT_SYMBOL "sys_newfstat"
+#endif
 #undef SYS_FSTAT64_SYMBOL
 #define SYS_FSTAT64_SYMBOL "sys_fstat64"
 #endif

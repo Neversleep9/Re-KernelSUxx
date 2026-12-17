@@ -148,8 +148,9 @@ struct ksu_get_wrapper_fd_cmd {
  * process-marking mechanism (including this one) return -EOPNOTSUPP
  * for KSU_MARK_MARK, KSU_MARK_UNMARK and KSU_MARK_REFRESH.
  * KSU_MARK_GET is a legacy proxy, not a real mark: without
- * CONFIG_KSU_SUSFS result is 1 iff the target pid has seccomp
- * disabled; with CONFIG_KSU_SUSFS result is 1 iff the current process
+ * CONFIG_KSU_SUSFS result is 1 iff the target pid is the manager, a
+ * root-allowed app, or otherwise has seccomp disabled; with
+ * CONFIG_KSU_SUSFS result is 1 iff the current process
  * is not umounted, and pid is ignored.
  */
 struct ksu_manage_mark_cmd {

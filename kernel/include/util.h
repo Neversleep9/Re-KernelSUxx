@@ -1,7 +1,13 @@
 #ifndef __KSU_H_UTIL
 #define __KSU_H_UTIL
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0) // ksyscall start
+/* ARM32 never adopted the pt_regs syscall wrappers: sys_* take plain
+ * arguments on every kernel version, so ksyscall must call them
+ * directly there (the pt_regs form below is arm64/x86_64/riscv only).
+ * Note the plain execve call is still wrong on < 3.7 ARM, where
+ * sys_execve wants a fourth pt_regs argument; see
+ * hook/syscall_table_hook_arm.c for the wrapper used by the hook. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0) && !defined(__arm__) // ksyscall start
 #if defined(__aarch64__)
 #define KSU_SYS_PREFIX(name) __arm64_sys_##name
 #elif defined(__x86_64__)

@@ -85,7 +85,7 @@ static void ksu_kvfree(const void *buf)
 #define kvcalloc(n, size, flags)	({ kvmalloc_array(n, size, flags | __GFP_ZERO); })
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) // probe_kernel_read
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) && !defined(KSU_COMPAT_HAS_COPY_FROM_KERNEL_NOFAULT) // probe_kernel_read
 __weak long copy_from_kernel_nofault(void *dst, const void *src, size_t size)
 {
 	// https://elixir.bootlin.com/linux/v5.2.21/source/mm/maccess.c#L27
@@ -99,7 +99,7 @@ __weak long copy_from_kernel_nofault(void *dst, const void *src, size_t size)
 }
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) // probe_kernel_write
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) && !defined(KSU_COMPAT_HAS_COPY_TO_KERNEL_NOFAULT) // probe_kernel_write
 __weak long copy_to_kernel_nofault(void *dst, const void *src, size_t size)
 {
 	// https://elixir.bootlin.com/linux/v5.8/source/mm/maccess.c#L127
@@ -113,7 +113,7 @@ __weak long copy_to_kernel_nofault(void *dst, const void *src, size_t size)
 }
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) // strncpy_from_unsafe_user
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) && !defined(KSU_COMPAT_HAS_STRNCPY_FROM_USER_NOFAULT) // strncpy_from_unsafe_user
 __weak long strncpy_from_user_nofault(char *dst, const void __user *unsafe_addr, long count)
 {
 	mm_segment_t old_fs = get_fs();
@@ -139,7 +139,7 @@ __weak long strncpy_from_user_nofault(char *dst, const void __user *unsafe_addr,
 }
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) // probe_user_read
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) && !defined(KSU_COMPAT_HAS_COPY_FROM_USER_NOFAULT) // probe_user_read
 static __always_inline long ksu_copy_from_user_nofault(void *dst, const void __user *src, size_t size)
 {
 	// https://elixir.bootlin.com/linux/v5.8/source/mm/maccess.c#L205
@@ -362,7 +362,7 @@ static __always_inline __s64 ksu_sign_extend64(__u64 value, int index)
 #endif
 #endif
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0) || !defined(CONFIG_EXT4_FS)
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0) || !defined(CONFIG_EXT4_FS)) && !defined(KSU_HAS_MODERN_EXT4)
 __weak void ext4_unregister_sysfs(struct super_block *sb)
 {
 	pr_info("%s: feature not implemented!\n", __func__);

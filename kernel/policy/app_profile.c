@@ -158,6 +158,9 @@ static int escape_to_root(bool is_forced)
 
 	commit_creds(cred);
 
+	/* The app kept its filter so it would not stand out, but the
+	 * root process it just became must not stay under the app
+	 * filter; drop seccomp here like a normal su would. */
 	if (ksu_is_seccomp_enabled())
 		disable_seccomp();
 

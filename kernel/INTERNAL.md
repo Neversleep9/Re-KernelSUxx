@@ -24,6 +24,22 @@
 - real-deal-but-brittle kallsyms bruteforcer to hunt ksyms.
 - manual hooking is still supported and will be kept forever.
 
+### ARM32 status
+- syscall table hooking is the only hook path (no branch-link, no
+  other sys_reboot/supercall entry); KSU_TAMPER_SYSCALL_TABLE
+  defaults to y on ARM for that reason.
+- syscalls take plain arguments on every version; there are no
+  pt_regs wrappers or syscall_fn_t on ARM32. ksyscall follows suit.
+- hook/arm32/patch_memory.c handles non-LPAE section and
+  supersection mappings in phys_from_virt.
+- not available on ARM32: LKM (built-in only), preinit, 6.8+ LSM
+  static hooking (use manual hooks), branch-link sucompat,
+  selinux_hide arm64 path (classic path instead), module_blacklist
+  init_module syscall hook (the blacklist merge itself works).
+- ksyscall(execve) is still wrong on < 3.7 ARM, where sys_execve
+  wants a fourth pt_regs argument.
+- not device-verified; compile-checked only.
+
 ### sucompat
 - tweaked for downstream
 - simd-like, last word first, per word compare

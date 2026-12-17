@@ -27,87 +27,14 @@
 #define __ARMEABI_fstat64	197
 #define __ARMEABI_read		3
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
-
-// on 4.19+ its is no longer just a void *sys_call_table[]
-// it becomes syscall_fn_t sys_call_table[];
-
-static syscall_fn_t armeabi_reboot __read_mostly = nullptr;
-asmlinkage long hook_armeabi_reboot(const struct pt_regs *regs)
-{
-	int magic1 = (int)regs->regs[0];
-	int magic2 = (int)regs->regs[1];
-	unsigned int cmd = (unsigned int)regs->regs[2];
-	void __user **arg = (void __user **)&regs->regs[3];
-
-	ksu_handle_sys_reboot(magic1, magic2, cmd, arg);
-	return sys_reboot(regs);
-}
-
-static syscall_fn_t armeabi_execve __read_mostly = nullptr;
-asmlinkage long hook_armeabi_execve(const struct pt_regs *regs)
-{
-	const char __user **filename = (const char __user **)&regs->regs[0];
-	void ***argv = (void ***)&regs->regs[1];
-	void ***envp = (void ***)&regs->regs[2];
-
-	ksu_handle_sys_execve(filename, argv, envp);
-	return sys_execve(regs);
-}
-
-static syscall_fn_t armeabi_execveat __read_mostly = nullptr;
-asmlinkage long hook_armeabi_execveat(const struct pt_regs *regs)
-{
-	int *fd = (int *)&regs->regs[0];
-	const char __user **filename = (const char __user **)&regs->regs[1];
-	void ***argv = (void ***)&regs->regs[2];
-	void ***envp = (void ***)&regs->regs[3];
-	int *flags = (int *)&regs->regs[4];
-
-	ksu_handle_sys_execveat(fd, filename, argv, envp, flags);
-	return sys_execveat(regs);
-}
-
-static syscall_fn_t armeabi_faccessat __read_mostly = nullptr;
-asmlinkage long hook_armeabi_faccessat(const struct pt_regs *regs)
-{
-	const char __user **filename = (const char __user **)&regs->regs[1];
-
-	ksu_handle_faccessat(NULL, filename, NULL, NULL);
-	return sys_faccessat(regs);
-}
-
-static syscall_fn_t armeabi_fstatat64 __read_mostly = nullptr;
-asmlinkage long hook_armeabi_fstatat64(const struct pt_regs *regs)
-{
-	const char __user **filename = (const char __user **)&regs->regs[1];
-
-	ksu_handle_stat(NULL, filename, NULL);
-	return sys_fstatat64(regs);
-}
-
-static syscall_fn_t armeabi_fstat64 __read_mostly = nullptr;
-asmlinkage long hook_armeabi_fstat64_ret(const struct pt_regs *regs)
-{
-	// we handle it like rp
-	unsigned long *fd = (unsigned long *)&regs->regs[0];
-	struct stat64 __user **statbuf = (struct stat64 __user **)&regs->regs[1];
-
-	long ret = sys_fstat64(regs);
-	ksu_handle_fstat64_ret(fd, statbuf);
-	return ret;
-}
-
-static syscall_fn_t armeabi_read __read_mostly = nullptr;
-asmlinkage long hook_armeabi_read(const struct pt_regs *regs)
-{
-	unsigned int fd = (unsigned int)regs->regs[0];	
-
-	ksu_handle_sys_read_fd(fd);
-	return sys_read(regs);
-}
-
-#else // END OF 4.19+ SYSCALL HANDLERS
+/*
+ * ARM32 syscalls take plain arguments on every kernel version: the
+ * pt_regs wrappers (__arm64_sys_*) and syscall_fn_t are arm64-only,
+ * and struct pt_regs here has uregs[], not regs[]. A previous 4.19+
+ * branch copied the arm64 form and could not compile, let alone run.
+ * The handlers below are the only form; the < 3.7 execve wrapper at
+ * the bottom is the one version split that remains.
+ */
 
 static void *armeabi_reboot __read_mostly = nullptr;
 asmlinkage long hook_armeabi_reboot(int magic1, int magic2, unsigned int cmd, void __user *arg)
@@ -203,7 +130,6 @@ asmlinkage long hook_armeabi_read(unsigned int fd, char __user *buf, size_t coun
 	return sys_read(fd, buf, count);
 }
 
-#endif // SYSCALL HANDLERS
 
 static int ksu_syscall_table_restore(void *data)
 {

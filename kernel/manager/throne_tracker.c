@@ -3,27 +3,7 @@
 
 static DEFINE_MUTEX(throne_tracker_mutex);
 
-uid_t ksu_manager_appid = KSU_INVALID_APPID;
-
-void ksu_set_manager_appid(uid_t appid)
-{
-	bool changed;
-
-	mutex_lock(&ksu_uid_policy_mutex);
-	changed = ksu_manager_appid != appid;
-	if (changed) {
-		WRITE_ONCE(ksu_manager_appid, appid);
-		ksu_uid_policy_changed();
-	}
-	mutex_unlock(&ksu_uid_policy_mutex);
-
-	if (changed)
-		ksu_uid_policy_notify();
-}
-
 #define DATA_PATH_LEN 384 // 384 is enough for /data/app/<package>/base.apk
-
-static char cached_manager_apk_path[DATA_PATH_LEN];
 
 // extendable manager support
 #define extra_manager_apk(tgt, name) ({			\
@@ -43,19 +23,62 @@ struct uid_data {
 	char package[KSU_MAX_PACKAGE_NAME];
 };
 
+static bool is_manager_package(const char *pkg)
+{
+	return test_extra_pkgs(pkg) ||
+	       strncmp(pkg, KSU_PACKAGE_NAME, sizeof(KSU_PACKAGE_NAME)) == 0;
+}
+
+/*
+ * Crown the manager that owns this base.apk, if it is not crowned
+ * already. The package comes from the apk directory name and the uid
+ * from packages.list, so with several managers installed each one is
+ * crowned under its own appid instead of whichever package the old
+ * single-slot code happened to find first. Crowning still requires
+ * the apk to verify against a known manager certificate.
+ */
 static void crown_manager(const char *apk, struct list_head *uid_data)
 {
-	struct list_head *list = (struct list_head *)uid_data;
+	char dirpath[DATA_PATH_LEN];
+	char pkg[KSU_MAX_PACKAGE_NAME];
 	struct uid_data *np;
+	char *slash;
+	u8 signature_index = KSU_MANAGER_SIG_UNKNOWN;
 
-	list_for_each_entry (np, list, list) {
-		if (test_extra_pkgs(np->package) || strncmp(np->package, KSU_PACKAGE_NAME, KSU_MAX_PACKAGE_NAME) == 0) {
-			pr_info("Crowning manager: uid=%d\n", np->uid);
-			ksu_dbg_log("crown uid=%d", np->uid);
-			ksu_set_manager_appid(np->uid);
-			break;
+	strscpy(dirpath, apk, DATA_PATH_LEN);
+	slash = strrchr(dirpath, '/');
+	if (!slash)
+		return;
+	*slash = '\0';
+
+	if (get_pkg_from_apk_dir_path(pkg, dirpath) < 0 ||
+	    !is_manager_package(pkg))
+		return;
+
+	list_for_each_entry(np, uid_data, list) {
+		if (strncmp(np->package, pkg, KSU_MAX_PACKAGE_NAME) != 0)
+			continue;
+
+		if (ksu_is_manager_appid(np->uid % PER_USER_RANGE))
+			return;
+
+		if (!is_manager_apk((char *)apk, &signature_index)) {
+			pr_info("manager apk %s failed signature check\n", apk);
+			ksu_dbg_log("scan: apk %s is_manager=0", apk);
+			return;
 		}
+
+		pr_info("Crowning manager: %s uid=%d signature=%d\n", pkg,
+			np->uid, signature_index);
+		ksu_dbg_log("crown %s uid=%d sig=%d", pkg, np->uid,
+			    signature_index);
+		ksu_register_manager(np->uid % PER_USER_RANGE,
+				     signature_index);
+		return;
 	}
+
+	pr_info("manager package %s not in packages.list, skip crowning\n",
+		pkg);
 }
 
 struct data_path {
@@ -93,11 +116,7 @@ static bool maybe_manager_apk_dir(const char *path)
 		return false;
 	}
 
-	if (test_extra_pkgs(pkg))
-		return true;
-
-	// pkg is `<real package>`
-	return strncmp(pkg, KSU_PACKAGE_NAME, sizeof(KSU_PACKAGE_NAME)) == 0;
+	return is_manager_package(pkg);
 }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3,19,0)
@@ -149,10 +168,8 @@ static FILLDIR_RETURN_TYPE my_actor(MY_ACTOR_CTX_ARG, const char *name, int name
 
 	// now put this on candidate_path
 	if (d_type == DT_REG && namelen == 8 && !memcmp(name, "base.apk", 8)) {
-		if (maybe_manager_apk_dir(my_ctx->parent_dir)) {
+		if (maybe_manager_apk_dir(my_ctx->parent_dir))
 			snprintf(candidate_path, DATA_PATH_LEN, "%s/%.*s", my_ctx->parent_dir, namelen, name);
-			strcpy(cached_manager_apk_path, candidate_path);
-		}
 		// As soon as we met the base.apk, we can stop
 		return FILLDIR_ACTOR_STOP;
 	}
@@ -167,9 +184,17 @@ static FILLDIR_RETURN_TYPE my_actor(MY_ACTOR_CTX_ARG, const char *name, int name
 #define ksu_get_magic(x) ((x)->f_path.dentry->d_inode->i_sb->s_magic)
 #endif
 
+/*
+ * Walk /data/app looking for manager base.apks. Every known manager
+ * package found is crowned, so the walk no longer stops at the first
+ * candidate: with several managers installed, stopping early would
+ * leave the rest uncrowned. Signature checks only run for candidate
+ * directories whose package is a known manager package and whose
+ * appid is not crowned yet, so the extra work over the old scan is
+ * the directory walk itself.
+ */
 static noinline void search_manager(const char *path, int depth, struct list_head *uid_data)
 {
-	int i, stop = 0;
 	struct list_head data_path_list;
 	INIT_LIST_HEAD(&data_path_list);
 	unsigned long data_app_magic = 0;
@@ -186,68 +211,53 @@ static noinline void search_manager(const char *path, int depth, struct list_hea
 	char *candidate_path = memory + sizeof(struct data_path);
 	candidate_path[0] = 0;
 
-	for (i = depth; i >= 0; i--) {
-		struct data_path *pos, *n;
+	while (!list_empty(&data_path_list)) {
+		struct data_path *pos = list_first_entry(&data_path_list,
+							 struct data_path, list);
+		struct my_dir_context ctx = { .ctx.actor = my_actor,
+					      .data_path_list = &data_path_list,
+					      .parent_dir = pos->dirpath,
+					      .private_data = candidate_path,
+					      .depth = pos->depth };
+		struct file *file;
 
-		list_for_each_entry_safe (pos, n, &data_path_list, list) {
-			if (stop)
-				goto skip_iterate;
-			struct my_dir_context ctx = { .ctx.actor = my_actor,
-							.data_path_list = &data_path_list,
-							.parent_dir = pos->dirpath,
-							.private_data = candidate_path,
-							.depth = pos->depth };
-			struct file *file = ksu_filp_open_nonotify(pos->dirpath, O_RDONLY | O_NOFOLLOW | O_NOATIME | O_DIRECTORY);
-			if (IS_ERR(file)) {
-				pr_err("Failed to open directory: %s, err: %ld\n", pos->dirpath, PTR_ERR(file));
-				ksu_dbg_log("scan: open dir %s failed: %ld",
-					    pos->dirpath, PTR_ERR(file));
-				goto skip_iterate;
-			}
+		list_del(&pos->list);
+		candidate_path[0] = 0;
 
-			// grab magic on first folder, which is /data/app
-			if (!data_app_magic) {
-				if (ksu_get_magic(file)) {
-					data_app_magic = ksu_get_magic(file);
-					pr_info("%s: dir: %s got magic! 0x%lx\n", __func__, pos->dirpath, data_app_magic);
-				} else {
-					filp_close(file, NULL);
-					goto skip_iterate;
-				}
-			}
-				
-			if (ksu_get_magic(file) != data_app_magic) {
-				pr_info("%s: skip: %s magic: 0x%lx expected: 0x%lx\n", __func__, pos->dirpath, ksu_get_magic(file), data_app_magic);
+		file = ksu_filp_open_nonotify(pos->dirpath, O_RDONLY | O_NOFOLLOW | O_NOATIME | O_DIRECTORY);
+		if (IS_ERR(file)) {
+			pr_err("Failed to open directory: %s, err: %ld\n", pos->dirpath, PTR_ERR(file));
+			ksu_dbg_log("scan: open dir %s failed: %ld",
+				    pos->dirpath, PTR_ERR(file));
+			goto next;
+		}
+
+		// grab magic on first folder, which is /data/app
+		if (!data_app_magic) {
+			if (ksu_get_magic(file)) {
+				data_app_magic = ksu_get_magic(file);
+				pr_info("%s: dir: %s got magic! 0x%lx\n", __func__, pos->dirpath, data_app_magic);
+			} else {
 				filp_close(file, NULL);
-				goto skip_iterate;
+				goto next;
 			}
+		}
 
-			iterate_dir(file, &ctx.ctx);
+		if (ksu_get_magic(file) != data_app_magic) {
+			pr_info("%s: skip: %s magic: 0x%lx expected: 0x%lx\n", __func__, pos->dirpath, ksu_get_magic(file), data_app_magic);
 			filp_close(file, NULL);
+			goto next;
+		}
 
-			if (!candidate_path[0])
-				goto skip_iterate;
+		iterate_dir(file, &ctx.ctx);
+		filp_close(file, NULL);
 
-			// As soon as we get the manager apk path, we can stop
-			stop = 1;
-
-			bool is_manager = is_manager_apk(candidate_path);
-			pr_info("Found manager base.apk at path: %s, is_manager: %d\n", candidate_path, is_manager);
-			if (ksu_dbg_scan_verbose())
-				ksu_dbg_log("scan: apk %s is_manager=%d", candidate_path,
-					    is_manager ? 1 : 0);
-
-			// Only crown if signature verification pass
-			if (unlikely(!is_manager))
-				goto skip_iterate;
-
+		if (candidate_path[0])
 			crown_manager(candidate_path, uid_data);
 
-		skip_iterate:
-			list_del(&pos->list);
-			if (pos != data)
-				kfree(pos);
-		}
+	next:
+		if (pos != data)
+			kfree(pos);
 	}
 }
 
@@ -359,62 +369,66 @@ static void throne_tracker_fn(bool prune_only)
 	if (prune_only)
 		goto prune;
 
-	// first, check if manager_uid exist!
-	uid_t manager_package_uid = KSU_INVALID_APPID;
+	/*
+	 * Reconcile the crowned set with the manager packages that are
+	 * actually installed. A crowned appid whose package is gone (or
+	 * whose uid changed, which looks the same from here) is dropped,
+	 * and any installed manager package that is not crowned yet
+	 * needs a /data/app scan to verify and crown it. Managers that
+	 * stay installed keep their crown without a rescan, exactly like
+	 * the old single-slot uid-unchanged fast path.
+	 */
+	uid_t present[KSU_MAX_MANAGERS];
+	uid_t crowned[KSU_MAX_MANAGERS];
+	int present_count = 0;
+	int crowned_count;
 	bool need_rescan = false;
-	list_for_each_entry (np, &uid_list, list) {
-		if (test_extra_pkgs(np->package) || strcmp(np->package, KSU_PACKAGE_NAME) == 0) {
-			manager_package_uid = np->uid;
-			break;
-		}
+	int i, j;
+
+	list_for_each_entry(np, &uid_list, list) {
+		if (!is_manager_package(np->package))
+			continue;
+		if (present_count < KSU_MAX_MANAGERS)
+			present[present_count++] = np->uid % PER_USER_RANGE;
+		if (!ksu_is_manager_appid(np->uid % PER_USER_RANGE))
+			need_rescan = true;
 	}
 
-	if (manager_package_uid == KSU_INVALID_APPID) {
-		cached_manager_apk_path[0] = 0;
+	if (!present_count) {
 		if (ksu_dbg_scan_verbose())
 			ksu_dbg_log("scan: manager not in packages.list (appid=%d)",
 				    ksu_get_manager_appid());
-		if (ksu_is_manager_appid_valid()) {
+		if (ksu_has_manager()) {
 			pr_info("manager is uninstalled, invalidate it!\n");
-			ksu_invalidate_manager_uid();
-			goto prune;
+			ksu_unregister_all_managers();
 		}
-	} else {
-		if (!ksu_is_manager_appid_valid()) {
-			need_rescan = true;
-		} else if (unlikely(np->uid != ksu_get_manager_appid())) {
-			// this should not happen in normal android system
-			pr_info("manager uid changed, invalidate it!\n");
-			cached_manager_apk_path[0] = 0;
-			ksu_invalidate_manager_uid();
-			need_rescan = true;
-		} else {
-			// uid unchanged, skip
-			pr_info("manager uid unchanged, skip search!\n");
+		goto prune;
+	}
+
+	crowned_count = ksu_get_manager_appids(crowned, KSU_MAX_MANAGERS);
+	for (i = 0; i < crowned_count; i++) {
+		for (j = 0; j < present_count; j++) {
+			if (crowned[i] == present[j])
+				break;
+		}
+		if (j == present_count) {
+			pr_info("manager appid %d no longer installed, invalidate it!\n",
+				crowned[i]);
+			ksu_unregister_manager(crowned[i]);
 		}
 	}
 
-	if (need_rescan) {
-		// If the apk path still exists, the verification result won't be changed
-		if (cached_manager_apk_path[0]) {
-			struct path p;
-			int ret = kern_path(cached_manager_apk_path, 0, &p);
-			if (ret == 0) {
-				// skip search
-				pr_info("manager apk path unchanged, skip search!\n");
-				path_put(&p);
-				goto prune;
-			} else if (ret != -ENOENT) {
-				pr_err("stat cached manager path failed: %d (path=%s)\n", ret, cached_manager_apk_path);
-			}
-		}
-		pr_info("Searching manager " KSU_PACKAGE_NAME "...\n");
-		search_manager("/data/app", 2, &uid_list);
-		pr_info("Search manager finished\n");
-		if (ksu_dbg_scan_verbose())
-			ksu_dbg_log("scan: search done, appid=%d",
-				    ksu_get_manager_appid());
+	if (!need_rescan) {
+		pr_info("manager uid unchanged, skip search!\n");
+		goto prune;
 	}
+
+	pr_info("Searching manager " KSU_PACKAGE_NAME "...\n");
+	search_manager("/data/app", 2, &uid_list);
+	pr_info("Search manager finished\n");
+	if (ksu_dbg_scan_verbose())
+		ksu_dbg_log("scan: search done, appid=%d managers=%d",
+			    ksu_get_manager_appid(), ksu_manager_count());
 
 prune:
 	// then prune the allowlist
@@ -561,10 +575,11 @@ void track_throne(bool prune_only)
  * Deferring the scan keeps the hooks cheap and lets an early trigger
  * crown the manager instead of leaving the driver deadlocked.
  *
- * Nothing here runs once the manager is known, so kernels where
- * crowning already works are unaffected beyond one cheap check. The
- * rename observer keeps calling track_throne() directly, since a
- * packages.list write must also rescan and prune after crowning.
+ * Nothing here runs once a manager is known, so kernels where
+ * crowning already works are unaffected beyond one cheap check. A
+ * second manager installed later is crowned by the rename observer,
+ * which keeps calling track_throne() directly since a packages.list
+ * write must also rescan and prune after crowning.
  */
 void ksu_request_manager_scan(bool from_rename)
 {

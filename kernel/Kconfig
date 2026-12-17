@@ -29,6 +29,7 @@ config KSU_TAMPER_SYSCALL_TABLE
 	bool "tamper sys_call_table for sucompat + sys_reboot"
 	depends on KSU
 	depends on (ARM || ARM64)
+	default y if ARM
 	default n
 	help
 	  Use a high-performance syscall table hijacking method demonstrated on zx2c4's
@@ -36,7 +37,10 @@ config KSU_TAMPER_SYSCALL_TABLE
 	  sys_faccessat, sys_newfstat_ret.
 	  As syscalls are called directly, it avoids indirect branch (blr) overhead and
 	  complies with Clang CFI.
-	  Verified on 3.0 ~ 7.1.
+	  On ARM32 this is the only hook path: there is no branch-link
+	  hooking and no other sys_reboot/supercall entry, so it defaults
+	  to y there and turning it off leaves KernelSU unreachable.
+	  Verified on 3.0 ~ 7.1 on ARM64; ARM32 is not device-verified.
 
 config KSU_DISABLE_32BIT_HOOKS
 	bool "disable 32-bit symbol hooking"
@@ -55,6 +59,71 @@ config KSU_LSM_SECURITY_HOOKS
 	help
 	  Disabling this is mostly useful for non-ARM64 with kernel > 6.8.
 	  Make sure to implement manual hooks on security/security.c.
+
+config KSU_MANUAL_HOOK
+	bool "manual/inline hook integration"
+	depends on KSU
+	depends on !KSU_TAMPER_SYSCALL_TABLE
+	depends on !KSU_HACK_ARM64_BRANCH_LINK
+	help
+	  The kernel tree carries the KernelSU call sites itself, as with
+	  the classic manual integration or a SUSFS inline patch set:
+	    fs/exec.c          ksu_handle_execveat
+	    fs/open.c          ksu_handle_faccessat
+	    fs/stat.c          ksu_handle_stat, ksu_handle_newfstat_ret,
+	                       ksu_handle_fstat64_ret
+	    kernel/reboot.c    ksu_handle_sys_reboot
+	  plus, unless the matching auto hook below stays on:
+	    kernel/sys.c       ksu_handle_setresuid
+	    fs/read_write.c    ksu_handle_sys_read
+	    drivers/input/input.c ksu_handle_input_handle_event
+	  Prototypes live in hook/manual_hooks.h. Built-in only: the call
+	  sites are in vmlinux, so this cannot work with KSU=m. It also
+	  cannot be combined with the syscall-table or branch-link modes,
+	  which would hook the same syscalls a second time.
+	  If unsure, say n; the LSM/kprobe modes need no kernel patches.
+
+config KSU_MANUAL_HOOK_AUTO_SETUID_HOOK
+	bool "hook setuid through LSM instead of kernel/sys.c"
+	depends on KSU_MANUAL_HOOK
+	default y
+	help
+	  Keep the LSM task_fix_setuid hook and make the manual
+	  ksu_handle_setresuid entry point a no-op. Turn this off only
+	  when kernel/sys.c calls ksu_handle_setresuid before
+	  commit_creds (required on kernels where the LSM hook cannot
+	  be installed, e.g. 6.8+ without branch-link support).
+
+config KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
+	bool "hook init.rc through LSM instead of fs/read_write.c"
+	depends on KSU_MANUAL_HOOK
+	default y
+	help
+	  Keep the LSM file_permission hook for init.rc and make the
+	  manual ksu_handle_sys_read entry point a no-op. Turn this off
+	  only when fs/read_write.c calls ksu_handle_sys_read.
+
+config KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
+	bool "hook volume keys through input_handler instead of drivers/input/input.c"
+	depends on KSU_MANUAL_HOOK
+	default y
+	help
+	  Keep the input_handler volume-key detector and make the
+	  manual ksu_handle_input_handle_event entry point a no-op.
+	  Turn this off only when drivers/input/input.c calls
+	  ksu_handle_input_handle_event.
+
+config KSU_HOOK_CHECK
+	bool "verify manual/inline hook call sites at build time"
+	depends on KSU
+	default y if KSU_MANUAL_HOOK
+	help
+	  Grep the kernel tree during the build and fail with the name
+	  of any missing or incompatible hook call site, instead of
+	  producing a kernel that silently never runs KernelSU hooks.
+	  With KSU_SUSFS (inline patch set) and no manual hooks this
+	  checks the SUSFS call sites instead; it is off by default
+	  there so existing SUSFS trees keep building unchanged.
 
 config KSU_FEATURE_ADBROOT
 	bool "KernelSU ADB Root feature"

@@ -44,8 +44,10 @@ extern int security_task_fix_setuid(struct cred *new, const struct cred *old, in
 static int ksu_task_fix_setuid(struct cred *new, const struct cred *old, int flags)
 {
 	// see sys_setresuid
+#ifndef KSU_SETUID_HOOK_MANUAL
 	if (flags == LSM_SETID_RES)
 		ksu_handle_setresuid_cred(new, old);
+#endif
 
 	return security_task_fix_setuid(new, old, flags);
 }
@@ -58,8 +60,10 @@ asmlinkage long hook_aarch64_setresuid(const struct pt_regs *regs)
 	const struct cred old = *current_cred();
 
 	long ret = __arm64_sys_setresuid(regs);
+#ifndef KSU_SETUID_HOOK_MANUAL
 	if (!ret)
 		ksu_handle_setresuid_cred(current_cred(), &old);
+#endif
 	return ret;
 }
 
@@ -72,8 +76,10 @@ asmlinkage long hook_armeabi_setresuid(const struct pt_regs *regs)
 	const struct cred old = *current_cred();
 
 	long ret = __arm64_sys_setresuid(regs);
+#ifndef KSU_SETUID_HOOK_MANUAL
 	if (!ret)
 		ksu_handle_setresuid_cred(current_cred(), &old);
+#endif
 	return ret;
 }
 #endif

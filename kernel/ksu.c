@@ -46,6 +46,7 @@
 // kernel compat
 #include "kernel_compat.h"
 #include "include/util.h"
+#include "hook/manual_hooks.h"
 
 #include "policy/app_profile.h"
 #include "policy/allowlist.h"
@@ -59,6 +60,7 @@
 #include "infra/su_mount_ns.h"
 #include "infra/file_wrapper.h"
 #include "infra/event_queue.h"
+#include "infra/seccomp_cache.h"
 #include "feature/adb_root.h"
 #include "feature/kernel_umount.h"
 #include "feature/selinux_hide.h"
@@ -117,6 +119,7 @@
 #include "policy/app_profile.c"
 #include "policy/feature.c"
 #include "manager/apk_sign.c"
+#include "manager/manager.c"
 #include "manager/pkg_observer.c"
 #include "manager/throne_tracker.c"
 
@@ -127,6 +130,7 @@
 #include "infra/su_mount_ns.c"
 #include "infra/file_wrapper.c"
 #include "infra/event_queue.c"
+#include "infra/seccomp_cache.c"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 8, 0) && defined(CONFIG_KALLSYMS_ALL) && defined(CONFIG_MODULES)
 #define KSU_CAN_USE_MODULE_BLACKLIST
@@ -151,6 +155,11 @@
 #include "feature/uts_view.c"
 #if defined(CONFIG_ARM64) && defined(CONFIG_KALLSYMS)
 #include "hook/arm64/patch_memory.c"
+#endif
+#if defined(CONFIG_ARM)
+/* mount_view_filter needs ksu_patch_text on ARM32 too; no kallsyms
+ * dependency in the arm32 implementation, so don't gate on it. */
+#include "hook/arm32/patch_memory.c"
 #endif
 #include "feature/mount_view_filter.c"
 #include "runtime/boot_event.c"
