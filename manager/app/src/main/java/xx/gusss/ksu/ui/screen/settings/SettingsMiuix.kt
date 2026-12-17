@@ -22,6 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -597,6 +601,14 @@ fun SettingPagerMiuix(
     }
 }
 
+private data class AuroraCategory(
+    val key: String,
+    val titleRes: Int,
+    val summaryRes: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val iconColor: Color,
+)
+
 /** Aurora banner and two-column category cards over the existing entries. */
 @Composable
 private fun AuroraSettingsHeader(
@@ -643,42 +655,85 @@ private fun AuroraSettingsHeader(
     }
     Spacer(Modifier.height(12.dp))
     val categories = listOf(
-        Triple("appearance", R.string.settings_category_appearance, R.string.settings_category_appearance_summary),
-        Triple("security", R.string.settings_category_security, R.string.settings_category_security_summary),
-        Triple("modules", R.string.settings_category_modules, R.string.settings_category_modules_summary),
-        Triple("backup", R.string.settings_category_backup, R.string.settings_category_backup_summary),
+        AuroraCategory(
+            "appearance",
+            R.string.settings_category_appearance,
+            R.string.settings_category_appearance_summary,
+            Icons.Rounded.Palette,
+            Color(0xFFBF5AF2),
+        ),
+        AuroraCategory(
+            "security",
+            R.string.settings_category_security,
+            R.string.settings_category_security_summary,
+            Icons.Rounded.Shield,
+            Color(0xFF30D158),
+        ),
+        AuroraCategory(
+            "modules",
+            R.string.settings_category_modules,
+            R.string.settings_category_modules_summary,
+            Icons.Rounded.Extension,
+            Color(0xFF0A84FF),
+        ),
+        AuroraCategory(
+            "backup",
+            R.string.settings_category_backup,
+            R.string.settings_category_backup_summary,
+            Icons.Rounded.Backup,
+            Color(0xFFFF9F0A),
+        ),
     )
     categories.chunked(2).forEach { row ->
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            row.forEach { (key, titleRes, summaryRes) ->
+            row.forEach { category ->
                 Card(
                     modifier = Modifier.weight(1f),
-                    onClick = { onSelect(key) },
+                    onClick = { onSelect(category.key) },
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(min = 124.dp)
+                            .padding(16.dp),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (selected == key) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(category.iconColor),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = category.icon,
+                                    contentDescription = stringResource(category.titleRes),
+                                    modifier = Modifier.size(26.dp),
+                                    tint = Color.White,
+                                )
+                            }
+                            if (selected == category.key) {
+                                Spacer(Modifier.width(8.dp))
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(Color(0xFF30D158))
                                 )
-                                Spacer(Modifier.width(6.dp))
                             }
-                            Text(
-                                text = stringResource(titleRes),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface,
-                            )
                         }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(category.titleRes),
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onSurface,
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = stringResource(summaryRes),
+                            text = stringResource(category.summaryRes),
                             fontSize = 13.sp,
                             color = colorScheme.onSurfaceVariantSummary,
                         )

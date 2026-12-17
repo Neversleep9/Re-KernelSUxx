@@ -5,6 +5,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
@@ -589,7 +595,8 @@ private fun SummaryCard(
 
 @Composable
 private fun LiveSystemPanel() {
-    val info = rememberLiveSystemInfo()
+    val state = rememberLiveSystemInfo()
+    val info = state.info
     val unavailable = stringResource(R.string.home_live_unavailable)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -640,7 +647,104 @@ private fun LiveSystemPanel() {
                     fraction = null,
                 )
             }
+            if (state.cpuHistoryMhz.size >= 2 || state.memoryHistoryPercent.size >= 2) {
+                Spacer(Modifier.height(12.dp))
+                LiveSparkline(
+                    cpuHistoryMhz = state.cpuHistoryMhz,
+                    memoryHistoryPercent = state.memoryHistoryPercent,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    LiveLegendDot(
+                        color = colorScheme.primary,
+                        label = stringResource(R.string.home_live_cpu),
+                    )
+                    LiveLegendDot(
+                        color = Color(0xFF30D158),
+                        label = stringResource(R.string.home_live_memory),
+                    )
+                }
+            }
         }
+    }
+}
+
+/** CPU frequency and memory history as two gradient lines over a glass tile. */
+@Composable
+private fun LiveSparkline(
+    cpuHistoryMhz: List<Float>,
+    memoryHistoryPercent: List<Float>,
+) {
+    val cpuColor = colorScheme.primary
+    val memoryColor = Color(0xFF30D158)
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colorScheme.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        fun linePath(values: List<Float>, maxValue: Float): Path? {
+            if (values.size < 2 || maxValue <= 0f) return null
+            val stepX = size.width / (values.size - 1).coerceAtLeast(1)
+            return Path().apply {
+                values.forEachIndexed { index, value ->
+                    val x = index * stepX
+                    val y = size.height -
+                        (value / maxValue).coerceIn(0f, 1f) * size.height
+                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+        }
+        val cpuMax = maxOf(cpuHistoryMhz.maxOrNull() ?: 0f, 1000f)
+        linePath(cpuHistoryMhz, cpuMax)?.let { path ->
+            val fill = Path().apply {
+                addPath(path)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(
+                path = fill,
+                brush = Brush.verticalGradient(
+                    colors = listOf(cpuColor.copy(alpha = 0.35f), Color.Transparent),
+                ),
+            )
+            drawPath(
+                path = path,
+                color = cpuColor,
+                style = Stroke(width = 2.5f, cap = StrokeCap.Round),
+            )
+            val lastY = size.height -
+                ((cpuHistoryMhz.last() / cpuMax).coerceIn(0f, 1f) * size.height)
+            drawCircle(color = cpuColor, radius = 4f, center = Offset(size.width, lastY))
+        }
+        linePath(memoryHistoryPercent, 100f)?.let { path ->
+            drawPath(
+                path = path,
+                color = memoryColor,
+                style = Stroke(width = 2.5f, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveLegendDot(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(color)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            color = colorScheme.onSurfaceVariantSummary,
+        )
     }
 }
 

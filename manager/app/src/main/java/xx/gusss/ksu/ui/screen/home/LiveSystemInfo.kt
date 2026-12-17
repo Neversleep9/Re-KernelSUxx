@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
+import xx.gusss.ksu.ui.util.getRootShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -27,18 +28,36 @@ data class LiveSystemInfo(
     val cpuTempCelsius: Float? = null,
 )
 
+/** Latest reading plus short history for the sparkline; oldest first. */
+data class LiveSystemState(
+    val info: LiveSystemInfo = LiveSystemInfo(),
+    val cpuHistoryMhz: List<Float> = emptyList(),
+    val memoryHistoryPercent: List<Float> = emptyList(),
+)
+
+private const val HISTORY_POINTS = 30
+
 /** Polls while the panel is composed (Home visible); stops when it leaves composition. */
 @Composable
-fun rememberLiveSystemInfo(): LiveSystemInfo {
+fun rememberLiveSystemInfo(): LiveSystemState {
     val context = LocalContext.current
-    var info by remember { mutableStateOf(LiveSystemInfo()) }
+    var state by remember { mutableStateOf(LiveSystemState()) }
     LaunchedEffect(context) {
         while (isActive) {
-            info = withContext(Dispatchers.IO) { readLiveSystemInfo(context) }
+            val info = withContext(Dispatchers.IO) { readLiveSystemInfo(context) }
+            state = LiveSystemState(
+                info = info,
+                cpuHistoryMhz = (state.cpuHistoryMhz + listOfNotNull(info.cpuFreqMhz?.toFloat()))
+                    .takeLast(HISTORY_POINTS),
+                memoryHistoryPercent = (
+                    state.memoryHistoryPercent +
+                        listOfNotNull(info.memoryUsedPercent?.toFloat())
+                    ).takeLast(HISTORY_POINTS),
+            )
             delay(2_000.milliseconds)
         }
     }
-    return info
+    return state
 }
 
 private fun readLiveSystemInfo(context: Context): LiveSystemInfo {
@@ -80,27 +99,7 @@ private fun readLiveSystemInfo(context: Context): LiveSystemInfo {
         }?.maxOrNull()?.let { it / 1000 }
     }.getOrNull()?.takeIf { it > 0 }
 
-    // Prefer a cpu/soc thermal zone; values are usually millidegrees.
-    val cpuTemp = runCatching {
-        val zones = File("/sys/class/thermal").listFiles { file ->
-            file.name.startsWith("thermal_zone")
-        }?.toList().orEmpty()
-        val preferred = zones.sortedByDescending { zone ->
-            val type = runCatching { File(zone, "type").readText().trim().lowercase() }
-                .getOrDefault("")
-            when {
-                "cpu" in type -> 2
-                "soc" in type || "tsens" in type -> 1
-                else -> 0
-            }
-        }
-        preferred.firstNotNullOfOrNull { zone ->
-            val raw = runCatching { File(zone, "temp").readText().trim().toFloatOrNull() }
-                .getOrNull() ?: return@firstNotNullOfOrNull null
-            val celsius = if (raw > 1000f) raw / 1000f else raw
-            celsius.takeIf { it in 0f..120f }
-        }
-    }.getOrNull()
+    val cpuTemp = readCpuTempDirect() ?: readCpuTempViaRoot()
 
     return LiveSystemInfo(
         memoryUsedPercent = memory,
@@ -109,3 +108,73 @@ private fun readLiveSystemInfo(context: Context): LiveSystemInfo {
         cpuTempCelsius = cpuTemp,
     )
 }
+
+/** Zone score: cpu zones first, then soc/tsens; -1 means not a cpu sensor. */
+private fun thermalZoneScore(type: String): Int {
+    val name = type.lowercase()
+    return when {
+        "cpu" in name -> 2
+        "soc" in name || "tsens" in name -> 1
+        else -> -1
+    }
+}
+
+/** Kernel thermal temp is millidegrees; a few zones report deci-degrees. */
+private fun parseThermalTemp(raw: Float): Float? {
+    val celsius = when {
+        raw > 1000f -> raw / 1000f
+        raw > 150f -> raw / 10f
+        else -> raw
+    }
+    return celsius.takeIf { it in 0f..120f }
+}
+
+private fun readCpuTempDirect(): Float? = runCatching {
+    val zones = File("/sys/class/thermal").listFiles { file ->
+        file.name.startsWith("thermal_zone")
+    }?.toList().orEmpty()
+    zones.mapNotNull { zone ->
+        val type = runCatching { File(zone, "type").readText().trim() }.getOrNull()
+            ?: return@mapNotNull null
+        val score = thermalZoneScore(type)
+        if (score < 0) return@mapNotNull null
+        val raw = runCatching { File(zone, "temp").readText().trim().toFloatOrNull() }
+            .getOrNull() ?: return@mapNotNull null
+        parseThermalTemp(raw)?.let { score to it }
+    }.maxByOrNull { it.first }?.second
+}.getOrNull()
+
+// Cached after the first successful root scan so each poll is one cat.
+@Volatile
+private var cachedThermalTempPath: String? = null
+
+private fun readCpuTempViaRoot(): Float? = runCatching {
+    val shell = getRootShell()
+    cachedThermalTempPath?.let { path ->
+        val out = ArrayList<String>()
+        val result = shell.newJob().add("cat $path").to(out, null).exec()
+        val parsed = if (result.isSuccess) {
+            out.firstOrNull()?.trim()?.toFloatOrNull()?.let(::parseThermalTemp)
+        } else {
+            null
+        }
+        if (parsed != null) return@runCatching parsed
+        cachedThermalTempPath = null
+    }
+    val out = ArrayList<String>()
+    val scan = "for z in /sys/class/thermal/thermal_zone*; do " +
+        "echo \"\$z \$(cat \$z/type 2>/dev/null) \$(cat \$z/temp 2>/dev/null)\"; done"
+    val result = shell.newJob().add(scan).to(out, null).exec()
+    if (!result.isSuccess) return@runCatching null
+    val best = out.mapNotNull { line ->
+        val fields = line.trim().split(Regex("\\s+"))
+        if (fields.size < 3) return@mapNotNull null
+        val score = thermalZoneScore(fields[1])
+        if (score < 0) return@mapNotNull null
+        val temp = fields[2].toFloatOrNull()?.let(::parseThermalTemp)
+            ?: return@mapNotNull null
+        Triple(score, fields[0] + "/temp", temp)
+    }.maxByOrNull { it.first } ?: return@runCatching null
+    cachedThermalTempPath = best.second
+    best.third
+}.getOrNull()
