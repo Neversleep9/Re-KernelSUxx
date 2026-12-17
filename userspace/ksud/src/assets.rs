@@ -10,8 +10,45 @@ mod android {
     use std::path::Path;
 
     pub const RESETPROP_PATH: &str = concatcp!(BINARY_DIR, "resetprop");
+    pub const KSU_SUSFS_PATH: &str = concatcp!(BINARY_DIR, "ksu_susfs");
     pub const BUSYBOX_PATH: &str = concatcp!(BINARY_DIR, "busybox");
     pub const BOOTCTL_PATH: &str = concatcp!(BINARY_DIR, "bootctl");
+
+    fn is_daemon_link(link: &Path, daemon: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+
+        if std::fs::read_link(link).ok().as_deref() == Some(daemon) {
+            return true;
+        }
+        (|| -> std::io::Result<bool> {
+            let link_meta = std::fs::symlink_metadata(link)?;
+            let daemon_meta = std::fs::metadata(daemon)?;
+            Ok(link_meta.dev() == daemon_meta.dev() && link_meta.ino() == daemon_meta.ino())
+        })()
+        .unwrap_or(false)
+    }
+
+    /// Create the ksu_susfs -> ksud link module scripts expect, but only
+    /// when the kernel actually has SUSFS and the path is not already owned
+    /// by something else (for example a third-party SUSFS manager): a
+    /// foreign file there is left untouched.
+    fn ensure_susfs_link() {
+        let link = Path::new(KSU_SUSFS_PATH);
+        let daemon = Path::new(crate::defs::DAEMON_PATH);
+        if is_daemon_link(link, daemon) || link.symlink_metadata().is_ok() {
+            return;
+        }
+        if !crate::susfs::is_available() {
+            return;
+        }
+        // Hard link first, symlink when hard linking is not permitted.
+        if let Err(err) = std::fs::hard_link(daemon, link)
+            && err.kind() == std::io::ErrorKind::PermissionDenied
+            && let Err(err) = std::os::unix::fs::symlink(daemon, link)
+        {
+            log::warn!("create ksu_susfs link failed: {err}");
+        }
+    }
 
     pub fn ensure_binaries(ignore_if_exist: bool) -> anyhow::Result<()> {
         for file in Asset::iter() {
@@ -35,6 +72,8 @@ mod android {
         let resetprop_link = RESETPROP_PATH;
         let _ = std::fs::remove_file(resetprop_link);
         std::os::unix::fs::symlink("/data/adb/ksud", resetprop_link)?;
+
+        ensure_susfs_link();
 
         Ok(())
     }

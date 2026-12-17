@@ -498,6 +498,92 @@ pub enum Command {
     Apply,
 }
 
+/// Whether the running kernel answers SUSFS control commands.
+#[cfg(target_os = "android")]
+pub fn is_available() -> bool {
+    matches!(query_text::<16>(CMD_SUSFS_SHOW_VERSION), Ok(Some(_)))
+}
+
+/// Compatibility entry point for the classic `ksu_susfs` tool name, which
+/// module scripts call directly. Only the operations this ksud implements
+/// are translated; anything else fails loudly instead of pretending.
+#[cfg(target_os = "android")]
+pub fn run_compat(args: &[String]) -> Result<()> {
+    let rest = &args[1.min(args.len())..];
+    let (op, op_args) = rest
+        .split_first()
+        .map_or(("", &[][..]), |(op, rest)| (op.as_str(), rest));
+    let need = |count: usize| -> Result<()> {
+        if op_args.len() < count {
+            bail!("ksu_susfs {op}: expected {count} argument(s)");
+        }
+        Ok(())
+    };
+    match op {
+        "add_sus_path" => {
+            need(1)?;
+            run(Command::AddPath {
+                path: op_args[0].clone(),
+            })
+        }
+        "add_sus_path_loop" => {
+            need(1)?;
+            run(Command::AddPathLoop {
+                path: op_args[0].clone(),
+            })
+        }
+        "hide_sus_mnts_for_non_su_procs" => {
+            need(1)?;
+            run(Command::HideMounts {
+                enabled: op_args[0].clone(),
+            })
+        }
+        "set_uname" => {
+            need(1)?;
+            run(Command::SetUname {
+                release: op_args[0].clone(),
+                version: op_args.get(1).cloned().unwrap_or_else(|| "default".into()),
+            })
+        }
+        "enable_log" => {
+            need(1)?;
+            run(Command::Log {
+                enabled: op_args[0].clone(),
+            })
+        }
+        "set_cmdline_or_bootconfig" => {
+            need(1)?;
+            run(Command::SetCmdline {
+                cmdline: op_args.join(" "),
+            })
+        }
+        "set_priority_uid_filter" => run(Command::SetPriorityUids {
+            packages: op_args.to_vec(),
+        }),
+        "show" => {
+            ensure_root()?;
+            let detection = detect()?;
+            match op_args.first().map(String::as_str) {
+                Some("version") => println!("{}", detection.version.as_deref().unwrap_or("")),
+                Some("variant") => println!("{}", detection.variant.as_deref().unwrap_or("")),
+                Some("enabled_features") => {
+                    for feature in &detection.features {
+                        println!("{feature}");
+                    }
+                }
+                _ => bail!("ksu_susfs show: expected version, variant or enabled_features"),
+            }
+            Ok(())
+        }
+        "" => bail!(
+            "usage: ksu_susfs <add_sus_path|add_sus_path_loop|hide_sus_mnts_for_non_su_procs|set_uname|enable_log|set_cmdline_or_bootconfig|set_priority_uid_filter|show> ..."
+        ),
+        other => bail!(
+            "ksu_susfs {other} is not supported by this ksud (supported: add_sus_path, add_sus_path_loop, hide_sus_mnts_for_non_su_procs, set_uname, enable_log, set_cmdline_or_bootconfig, set_priority_uid_filter, show)"
+        ),
+    }
+}
+
 #[cfg(target_os = "android")]
 fn update_config(update: impl FnOnce(&mut Config)) -> Result<()> {
     let mut config = load_config()?;
