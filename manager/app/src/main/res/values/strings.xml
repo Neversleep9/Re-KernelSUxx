@@ -286,6 +286,8 @@
     <string name="settings_background_import_failed">Could not import that image</string>
     <string name="home_summary_modules">Modules</string>
     <string name="settings_ui_mode_aurora">Aurora</string>
+    <string name="settings_aurora_accent_wallpaper">Accent from wallpaper</string>
+    <string name="settings_aurora_accent_wallpaper_summary">Aurora takes its accent from your background image. Pick a key color below to override it.</string>
     <string name="home_live_system">Live system</string>
     <string name="home_live_memory">Memory</string>
     <string name="home_live_battery">Battery</string>

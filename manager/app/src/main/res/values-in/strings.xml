@@ -276,6 +276,8 @@
     <string name="settings_background_import_failed">Gambar tidak dapat diimpor</string>
     <string name="home_summary_modules">Modul</string>
     <string name="settings_ui_mode_aurora">Aurora</string>
+    <string name="settings_aurora_accent_wallpaper">Aksen dari wallpaper</string>
+    <string name="settings_aurora_accent_wallpaper_summary">Aurora mengambil aksen dari gambar latar belakangmu. Pilih warna kunci di bawah untuk menimpanya.</string>
     <string name="home_live_system">Sistem langsung</string>
     <string name="home_live_memory">Memori</string>
     <string name="home_live_battery">Baterai</string>

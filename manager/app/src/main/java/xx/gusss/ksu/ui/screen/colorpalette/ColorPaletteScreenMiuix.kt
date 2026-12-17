@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,9 +69,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,6 +85,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.materialkolor.dynamiccolor.ColorSpec
 import xx.gusss.ksu.R
+import xx.gusss.ksu.ui.component.background.CustomBackground
+import xx.gusss.ksu.ui.component.background.rememberCustomBackgroundBitmap
 import xx.gusss.ksu.ui.component.miuix.ScaleDialog
 import xx.gusss.ksu.ui.theme.AppSettings
 import xx.gusss.ksu.ui.theme.ColorMode
@@ -117,6 +125,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ColorPaletteScreenMiuix(
@@ -177,6 +187,11 @@ fun ColorPaletteScreenMiuix(
                 }
                 item(key = "themePreviews") {
                     ThemeModePreviews(state, wide, aurora, actions.onSetThemeMode)
+                }
+                if (aurora) {
+                    item(key = "auroraAccent") {
+                        AuroraAccentStrip(state)
+                    }
                 }
                 item(key = "themePreferences") {
                     Card(
@@ -420,10 +435,19 @@ private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, aurora:
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (aurora) {
+            // Reuse the pre-blurred custom background inside the glass
+            // panels; a minimum blur keeps the preview frosted even when
+            // the user runs the background itself sharp.
+            val background = rememberCustomBackgroundBitmap(
+                version = state.uiState.customBackgroundVersion,
+                blur = maxOf(state.uiState.customBackgroundBlur, 14f),
+                onInvalid = {},
+            )
             AuroraThemeModePreview(
                 title = stringResource(R.string.settings_theme_mode_light),
                 dark = false,
                 colors = previewMonetColors(state, dark = false),
+                background = background,
                 selected = !isDark,
                 onClick = { onSetThemeMode(ColorMode.LIGHT.value) },
                 modifier = Modifier.weight(1f),
@@ -432,6 +456,7 @@ private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, aurora:
                 title = stringResource(R.string.settings_theme_mode_dark),
                 dark = true,
                 colors = previewMonetColors(state, dark = true),
+                background = background,
                 selected = isDark,
                 onClick = { onSetThemeMode(ColorMode.DARK.value) },
                 modifier = Modifier.weight(1f),
@@ -655,6 +680,7 @@ private fun AuroraThemeModePreview(
     title: String,
     dark: Boolean,
     colors: Colors?,
+    background: ImageBitmap?,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -680,17 +706,45 @@ private fun AuroraThemeModePreview(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.82f)
+                .aspectRatio(0.62f)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Brush.verticalGradient(listOf(tint, base)))
                 .border(
                     width = if (selected) 2.5.dp else 1.dp,
-                    color = if (selected) accent else Color.White.copy(alpha = 0.25f),
+                    // Warm selected edge, Aurora's own identity rather
+                    // than the Monet accent Material uses.
+                    color = if (selected) Color(0xFFE8B87D) else Color.White.copy(alpha = 0.25f),
                     shape = RoundedCornerShape(22.dp),
-                )
-                .padding(14.dp),
+                ),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (background != null) {
+                Image(
+                    bitmap = background,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                // Tone the same wallpaper toward light or dark so the
+                // two panels read as the two modes of one background.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    (if (dark) Color.Black else Color.White).copy(alpha = 0.18f),
+                                    (if (dark) Color.Black else Color.White).copy(alpha = 0.42f),
+                                )
+                            )
+                        ),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.55f)
@@ -747,6 +801,58 @@ private fun AuroraThemeModePreview(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Accent taken from the custom background, shown as a soft gradient. */
+@Composable
+private fun AuroraAccentStrip(state: ColorPaletteUiState) {
+    val context = LocalContext.current
+    val version = state.uiState.customBackgroundVersion
+    var extracted by remember(version) { mutableIntStateOf(0) }
+    LaunchedEffect(version) {
+        extracted = if (version == 0L) {
+            0
+        } else {
+            withContext(Dispatchers.IO) { CustomBackground.extractAccentColor(context) }
+        }
+    }
+    val accent = when {
+        extracted != 0 -> Color(extracted)
+        state.uiState.keyColor != 0 -> Color(state.uiState.keyColor)
+        else -> colorScheme.primary
+    }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.settings_aurora_accent_wallpaper),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.settings_aurora_accent_wallpaper_summary),
+                fontSize = 14.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(accent, colorScheme.primaryContainer, colorScheme.primary)
+                        )
+                    ),
+            )
+        }
     }
 }
 
