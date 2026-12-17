@@ -129,7 +129,7 @@ fun KernelSUTheme(
         LocalGlassOpacity provides glassOpacity,
     ) {
         when (uiMode) {
-            UiMode.Miuix -> MiuixKernelSUTheme(
+            UiMode.Miuix, UiMode.Aurora -> MiuixKernelSUTheme(
                 appSettings = appSettings,
                 glassBackground = glassBackground,
                 glassOpacity = glassOpacity,

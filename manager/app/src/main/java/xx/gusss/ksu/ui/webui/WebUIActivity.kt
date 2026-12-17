@@ -123,7 +123,7 @@ private fun MainContent(activity: ComponentActivity, darkTheme: Boolean, onFinis
 @Composable
 private fun LoadingContent() {
     when (LocalUiMode.current) {
-        UiMode.Miuix -> {
+        UiMode.Miuix, UiMode.Aurora -> {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center

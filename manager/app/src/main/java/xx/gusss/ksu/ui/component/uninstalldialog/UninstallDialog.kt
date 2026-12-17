@@ -11,7 +11,7 @@ fun UninstallDialog(
     restoreOnly: Boolean = false
 ) {
     when (LocalUiMode.current) {
-        UiMode.Miuix -> UninstallDialogMiuix(show, onDismissRequest, restoreOnly)
+        UiMode.Miuix, UiMode.Aurora -> UninstallDialogMiuix(show, onDismissRequest, restoreOnly)
         UiMode.Material -> UninstallDialogMaterial(show, onDismissRequest, restoreOnly)
     }
 }

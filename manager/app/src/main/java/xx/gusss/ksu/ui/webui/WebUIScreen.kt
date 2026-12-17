@@ -132,7 +132,7 @@ fun WebUIScreen(webUIState: WebUIState, darkTheme: Boolean) {
     }
 
     when (LocalUiMode.current) {
-        UiMode.Miuix -> HandleWebUIEventMiuix(webUIState, fileLauncher)
+        UiMode.Miuix, UiMode.Aurora -> HandleWebUIEventMiuix(webUIState, fileLauncher)
         UiMode.Material -> HandleWebUIEventMaterial(webUIState, fileLauncher)
     }
 

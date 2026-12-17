@@ -196,7 +196,7 @@ fun ModulePager(
     )
 
     when (uiMode) {
-        UiMode.Miuix -> ModulePagerMiuix(
+        UiMode.Miuix, UiMode.Aurora -> ModulePagerMiuix(
             uiState = rawUiState,
             confirmDialogState = rawUiState.confirmDialogState,
             moduleEvent = viewModel.moduleEvent,

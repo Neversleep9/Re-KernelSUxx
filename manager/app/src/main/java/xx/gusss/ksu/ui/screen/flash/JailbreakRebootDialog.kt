@@ -55,7 +55,7 @@ internal fun JailbreakRebootDialog(
             )
         }
 
-        UiMode.Miuix -> {
+        UiMode.Miuix, UiMode.Aurora -> {
             val softFocus = remember { FocusRequester() }
             val laterFocus = remember { FocusRequester() }
             ModalGlassDialog(

@@ -310,7 +310,7 @@ private fun documentPalette(): DocumentPalette {
                 onSurfaceVariant, primary, outlineVariant, surfaceContainerHigh, surfaceContainerLow, dark,
             )
         }
-        UiMode.Miuix -> MiuixTheme.colorScheme.run {
+        UiMode.Miuix, UiMode.Aurora -> MiuixTheme.colorScheme.run {
             DocumentPalette(
                 TextStyle(color = onSurface, fontSize = 15.sp, lineHeight = 23.sp),
                 onSurfaceVariantSummary, primary, outline.copy(alpha = 0.5f),

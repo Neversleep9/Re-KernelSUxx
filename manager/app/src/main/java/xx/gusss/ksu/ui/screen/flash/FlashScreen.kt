@@ -121,7 +121,7 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
     )
 
     when (uiMode) {
-        UiMode.Miuix -> FlashScreenMiuix(state, actions)
+        UiMode.Miuix, UiMode.Aurora -> FlashScreenMiuix(state, actions)
         UiMode.Material -> FlashScreenMaterial(state, actions, snackbarHost)
     }
 
