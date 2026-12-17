@@ -119,6 +119,6 @@ fun BottomBar(
 ) {
     when (LocalUiMode.current) {
         UiMode.Miuix, UiMode.Aurora -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
-        UiMode.Material -> BottomBarMaterial(navigationBadge)
+        UiMode.Material -> BottomBarMaterial(navigationBadge, blurBackdrop)
     }
 }
