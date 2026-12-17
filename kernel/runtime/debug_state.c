@@ -165,9 +165,10 @@ void ksu_dbg_try_flush(void)
 	 * so the summary only shows state alpha actually tracks. */
 	spin_lock_irqsave(&ksu_dbg_lock, flags);
 	len = ksu_dbg_append(buf, len,
-			     "manager_appid=%d valid=%d boot_completed=%d rules_applied=%d hook=%s\n",
+			     "manager_appid=%d valid=%d managers=%d boot_completed=%d rules_applied=%d hook=%s\n",
 			     ksu_get_manager_appid(),
 			     ksu_is_manager_appid_valid() ? 1 : 0,
+			     ksu_manager_count(),
 			     ksu_boot_completed ? 1 : 0,
 			     ksu_dbg_rules_applied,
 			     KSU_DBG_HOOK_MODE);

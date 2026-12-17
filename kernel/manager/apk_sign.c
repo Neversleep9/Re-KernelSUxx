@@ -317,23 +317,35 @@ int get_pkg_from_apk_dir_path(char *pkg, const char *path)
 	return 0;
 }
 
-bool is_manager_apk(char *path)
+bool is_manager_apk(char *path, u8 *signature_index)
 {
 	// dummy.keystore
-	if (check_v2_signature(path, 0x363, "4359c171f32543394cbc23ef908c4bb94cad7c8087002ba164c8230948c21549"))
+	if (check_v2_signature(path, 0x363, "4359c171f32543394cbc23ef908c4bb94cad7c8087002ba164c8230948c21549")) {
+		if (signature_index)
+			*signature_index = 0;
 		return true;
+	}
 
 	// kernelsu official
-	if (check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH))
+	if (check_v2_signature(path, EXPECTED_SIZE, EXPECTED_HASH)) {
+		if (signature_index)
+			*signature_index = 1;
 		return true;
+	}
 
 	// KOWX712/KernelSU
-	if (check_v2_signature(path, 0x375, "484fcba6e6c43b1fb09700633bf2fb4758f13cb0b2f4457b80d075084b26c588"))
+	if (check_v2_signature(path, 0x375, "484fcba6e6c43b1fb09700633bf2fb4758f13cb0b2f4457b80d075084b26c588")) {
+		if (signature_index)
+			*signature_index = 2;
 		return true;
+	}
 
 	// midori01/KernelSU
-	if (check_v2_signature(path, 0x0368, "b9ee6759de4794f954883458b722b97ae6527cb7709a051db9a2348c0eea1e42"))
+	if (check_v2_signature(path, 0x0368, "b9ee6759de4794f954883458b722b97ae6527cb7709a051db9a2348c0eea1e42")) {
+		if (signature_index)
+			*signature_index = 3;
 		return true;
+	}
 
 	return false;
 }

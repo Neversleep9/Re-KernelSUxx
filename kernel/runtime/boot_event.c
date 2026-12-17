@@ -65,10 +65,13 @@ void on_boot_completed(void)
 	pr_info("on_boot_completed!\n");
 	ksu_dbg_log("boot_completed: appid=%d", ksu_get_manager_appid());
 	/*
-	 * Prune-only is only safe when the manager is already known:
-	 * otherwise nothing here would ever crown it.
+	 * Always run the full scan: it crowns a manager that is not
+	 * known yet (including an additional one next to an already
+	 * crowned manager) and drops crowns for uninstalled ones. When
+	 * every installed manager is already crowned the scan skips the
+	 * /data/app walk, so this stays cheap.
 	 */
-	track_throne(ksu_is_manager_appid_valid() ? true : false);
+	track_throne(false);
 #ifdef CONFIG_KSU_HOSTSREDIRECT
 	ksu_hostsredirect_init();
 #endif
