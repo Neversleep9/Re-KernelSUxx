@@ -17,8 +17,10 @@ static int (*task_fix_setuid_fn)(struct cred *new, const struct cred *old, int f
 static __nocfi int ksu_task_fix_setuid(struct cred *new, const struct cred *old, int flags)
 {
 	// see sys_setresuid
+#ifndef KSU_SETUID_HOOK_MANUAL
 	if (flags == LSM_SETID_RES)
 		ksu_handle_setresuid_cred(new, old);
+#endif
 
 	return task_fix_setuid_fn(new, old, flags);
 }
@@ -33,8 +35,10 @@ static __nocfi int ksu_inode_rename(struct inode *old_inode, struct dentry *old_
 static int (*file_permission_fn)(struct file *file, int mask) __read_mostly = nullptr;
 static __nocfi int ksu_file_permission(struct file *file, int mask)
 {
+#ifndef KSU_INITRC_HOOK_MANUAL
 	if (unlikely(ksu_vfs_read_hook))
 		ksu_install_rc_hook(file);
+#endif
 
 	return file_permission_fn(file, mask);
 }

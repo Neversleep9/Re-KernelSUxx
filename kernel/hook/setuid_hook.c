@@ -132,3 +132,24 @@ kill_seccomp:
 	set_thread_flag(TIF_KSU_MANAGED); // sucompat fast-path
 	return;
 }
+
+/*
+ * Manual-integration entry point, called from kernel/sys.c
+ * (__sys_setresuid) before commit_creds, so current_cred() is still
+ * the old cred. Zygote always calls setresuid with the same uid
+ * three times; like the classic manual hook we key off ruid.
+ * No-op while the LSM auto hook is in charge, to avoid running the
+ * setuid handling twice.
+ */
+int ksu_handle_setresuid(uid_t ruid, uid_t euid, uid_t suid)
+{
+#ifdef KSU_SETUID_HOOK_MANUAL
+	struct cred new_cred = *current_cred();
+
+	ksu_get_uid_t(new_cred.uid) = ruid;
+	ksu_get_uid_t(new_cred.euid) = euid;
+	ksu_get_uid_t(new_cred.suid) = suid;
+	ksu_handle_setresuid_cred(&new_cred, current_cred());
+#endif
+	return 0;
+}

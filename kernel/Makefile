@@ -15,6 +15,9 @@ $(info -- MDIR: $(MDIR))
 # compliant to last upstream kernel change as of 2a60b28
 CFLAGS_ksu.o += -DKSU_VERSION=32733
 
+# manual/inline hook call-site completeness (opt-in, see Kconfig)
+include $(MDIR)/tools/manual_hook_check.mk
+
 KSU_PACKAGE_NAME := xx.gusss.ksu
 KSU_EXPECTED_SIZE := 0x0363
 KSU_EXPECTED_HASH := 4359c171f32543394cbc23ef908c4bb94cad7c8087002ba164c8230948c21549

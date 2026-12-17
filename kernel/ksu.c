@@ -46,6 +46,7 @@
 // kernel compat
 #include "kernel_compat.h"
 #include "include/util.h"
+#include "hook/manual_hooks.h"
 
 #include "policy/app_profile.h"
 #include "policy/allowlist.h"

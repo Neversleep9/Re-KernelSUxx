@@ -381,6 +381,55 @@ static noinline void ksu_handle_sys_read_fd(unsigned int fd)
 	fput(file);
 }
 
+/*
+ * Manual-integration entry point, called from fs/read_write.c
+ * (SYSCALL_DEFINE3(read, ...)). No-op while the LSM file_permission
+ * auto hook is in charge.
+ */
+int ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr,
+			size_t *count_ptr)
+{
+#ifdef KSU_INITRC_HOOK_MANUAL
+	ksu_handle_sys_read_fd(fd);
+#endif
+	return 0;
+}
+
+/*
+ * SUSFS-inline entry point, called from fs/stat.c (vfs_fstat) with a
+ * pointer to the kernel stat size, instead of the newfstat/fstat64
+ * return hooks. A tree must use one or the other, not both, or the
+ * init.rc size grows twice; tools/manual_hook_check.mk warns.
+ */
+void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr)
+{
+	struct file *file;
+
+#ifdef KSU_CAN_USE_JUMP_LABEL
+	if (!static_branch_likely(&ksud_vfs_read_key))
+		return;
+#else
+	if (likely(!ksu_vfs_read_hook))
+		return;
+#endif
+	if (!kstat_size_ptr)
+		return;
+
+	file = fget(fd);
+	if (!file)
+		return;
+	if (is_init_rc(file)) {
+		if (preemptible())
+			set_module_rc_len_vfs();
+		pr_info("vfs_fstat init.rc: %lld -> %lld\n",
+			(long long)*kstat_size_ptr,
+			(long long)(*kstat_size_ptr + ksu_rc_len +
+				    module_rc_len));
+		*kstat_size_ptr += ksu_rc_len + module_rc_len;
+	}
+	fput(file);
+}
+
 #define STAT_NATIVE 0
 #define STAT_STAT64 1
 static inline void ksu_common_newfstat_ret(unsigned int fd_int, void **statbuf_ptr, 
@@ -516,7 +565,7 @@ bool ksu_is_safe_mode()
 	return true;
 }
 
-static void vol_detector_event(struct input_handle *handle, unsigned int type, unsigned int code, int value)
+static void ksu_vol_key_event(unsigned int type, unsigned int code, int value)
 {
 	static int vol_up_cnt = 0;
 	static int vol_down_cnt = 0;
@@ -553,6 +602,27 @@ static void vol_detector_event(struct input_handle *handle, unsigned int type, u
 		pr_info("volume keys pressed max times, safe mode detected!\n");
 		safe_mode_flag = true;
 	}
+}
+
+static void vol_detector_event(struct input_handle *handle, unsigned int type, unsigned int code, int value)
+{
+	ksu_vol_key_event(type, code, value);
+}
+
+/*
+ * Manual-integration entry point, called from drivers/input/input.c
+ * (input_event). No-op while the input_handler auto hook is in
+ * charge; when it is not, ksu_ksud_init does not register the
+ * handler at all.
+ */
+int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code,
+				  int *value)
+{
+#ifdef KSU_INPUT_HOOK_MANUAL
+	if (type && code && value)
+		ksu_vol_key_event(*type, *code, *value);
+#endif
+	return 0;
 }
 
 static int vol_detector_connect(struct input_handler *handler, struct input_dev *dev,
@@ -685,12 +755,16 @@ static void ksu_stop_input_hook_runtime()
 	if (!READ_ONCE(ksu_input_hook)) { return; }
 	WRITE_ONCE(ksu_input_hook, false);
 	pr_info("stop input_hook\n");
-	
+
+#ifndef KSU_INPUT_HOOK_MANUAL
 	vol_detector_exit();
+#endif
 }
 
 void __init ksu_ksud_init()
 {
+#ifndef KSU_INPUT_HOOK_MANUAL
 	vol_detector_init();
+#endif
 }
 
