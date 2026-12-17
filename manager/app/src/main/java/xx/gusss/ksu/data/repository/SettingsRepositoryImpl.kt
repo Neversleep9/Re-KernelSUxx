@@ -201,6 +201,47 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getBoolean(KEY_USE_SOFT_REBOOT, false)
         set(value) = prefs.edit { putBoolean(KEY_USE_SOFT_REBOOT, value) }
 
+    override var appLanguage: String
+        get() = prefs.getString("app_language", "") ?: ""
+        set(value) = prefs.edit { putString("app_language", value) }
+
+    override var alternateIcon: Boolean
+        get() = prefs.getBoolean("alternate_icon", false)
+        set(value) {
+            // Swap which launcher component is enabled; DONT_KILL_APP keeps
+            // the running manager alive while the launcher refreshes.
+            runCatching {
+                val pm = ksuApp.packageManager
+                fun setEnabled(name: String, enabled: Boolean) {
+                    pm.setComponentEnabledSetting(
+                        ComponentName(ksuApp.packageName, name),
+                        if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+                setEnabled("${ksuApp.packageName}.ui.MainActivityDefault", !value)
+                setEnabled("${ksuApp.packageName}.ui.MainActivityAlt", value)
+            }.onFailure { Log.e("Settings", "failed to switch launcher icon", it) }
+            prefs.edit { putBoolean("alternate_icon", value) }
+        }
+
+    override var simpleMode: Boolean
+        get() = prefs.getBoolean("simple_mode", false)
+        set(value) = prefs.edit { putBoolean("simple_mode", value) }
+
+    override var homeCardIcons: Boolean
+        get() = prefs.getBoolean("home_card_icons", true)
+        set(value) = prefs.edit { putBoolean("home_card_icons", value) }
+
+    override var progressiveBlurRadius: Float
+        get() = prefs.getFloat("progressive_blur_radius", 25f).coerceIn(0f, 50f)
+        set(value) = prefs.edit { putFloat("progressive_blur_radius", value.coerceIn(0f, 50f)) }
+
+    override var umountPaths: Set<String>
+        get() = prefs.getStringSet("umount_paths", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit { putStringSet("umount_paths", value) }
+
     override val intentToken: String
         get() {
         val existing = prefs.getString(INTENT_TOKEN_KEY, null)
