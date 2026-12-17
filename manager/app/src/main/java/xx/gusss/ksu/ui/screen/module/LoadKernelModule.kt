@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
@@ -64,9 +65,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val MAX_KO_BYTES = 64L * 1024 * 1024
 private const val MAX_OUTPUT_CHARS = 4000
 
-private enum class LoadKoStage { Hidden, List, Confirm, Loading, Result }
+internal enum class LoadKoStage { Hidden, List, Confirm, Loading, Result }
 
-private data class LoadedKernelModule(val name: String, val sizeBytes: Long, val state: String)
+internal data class LoadedKernelModule(val name: String, val sizeBytes: Long, val state: String)
 
 /**
  * State for loading an arbitrary kernel module (.ko) through `ksud insmod`.
@@ -352,7 +353,7 @@ internal fun LoadKernelModuleDialogsMaterial(state: LoadKernelModuleState) {
                             state = state.paramsField,
                             label = { Text(stringResource(R.string.module_load_ko_params_label)) },
                             placeholder = { Text(stringResource(R.string.module_load_ko_params_hint)) },
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
