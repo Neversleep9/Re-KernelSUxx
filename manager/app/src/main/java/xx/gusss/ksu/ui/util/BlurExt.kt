@@ -2,7 +2,6 @@ package xx.gusss.ksu.ui.util
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -42,9 +41,7 @@ fun Modifier.progressiveBarBlur(
     blendColor: Color,
 ): Modifier {
     if (backdrop == null || radiusDp <= 0f || !isRuntimeShaderSupported()) return this
-    val colors = remember(blendColor) {
-        BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(blendColor)))
-    }
+    val colors = BlurDefaults.blurColors(blendColors = listOf(BlendColorEntry(blendColor)))
     return progressiveTextureBlur(
         backdrop = backdrop,
         shape = RectangleShape,
