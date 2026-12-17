@@ -941,6 +941,12 @@ private fun InfoCard(
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                InfoCell(
+                    Modifier.fillMaxWidth(),
+                    MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                    stringResource(R.string.home_kernel),
+                    systemInfo.kernelVersion,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InfoCell(
                         Modifier.weight(1f),
@@ -955,12 +961,6 @@ private fun InfoCard(
                         systemInfo.deviceModel,
                     )
                 }
-                InfoCell(
-                    Modifier.fillMaxWidth(),
-                    MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
-                    stringResource(R.string.home_kernel),
-                    systemInfo.kernelVersion,
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InfoCell(
                         Modifier.weight(1f),
