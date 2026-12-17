@@ -50,6 +50,24 @@
     <string name="module_install_prompt_with_name">The following modules will be installed: %1$s</string>
     <string name="module_sort_action_first">Action first</string>
     <string name="module_sort_enabled_first">Enabled first</string>
+    <string name="module_load_ko">Load kernel module (.ko)</string>
+    <string name="module_load_ko_loaded">Currently loaded</string>
+    <string name="module_load_ko_loaded_empty">No kernel modules are currently loaded.</string>
+    <string name="module_load_ko_loaded_unavailable">Could not read /proc/modules. This kernel may have been built without module support (CONFIG_MODULES).</string>
+    <string name="module_load_ko_choose">Choose .ko file</string>
+    <string name="module_load_ko_confirm_title">Load this kernel module?</string>
+    <string name="module_load_ko_params_label">Parameters (optional)</string>
+    <string name="module_load_ko_params_hint">key=val key2=val2</string>
+    <string name="module_load_ko_warning">This loads code directly into the running kernel. A module built for a different kernel can crash or corrupt the device, and if the kernel cannot unload modules, the only way to remove it is a reboot. Only load modules you trust and that were built for this exact kernel.</string>
+    <string name="module_load_ko_load">Load</string>
+    <string name="module_load_ko_loading">Loading…</string>
+    <string name="module_load_ko_success">Kernel module loaded</string>
+    <string name="module_load_ko_failed">Failed to load kernel module</string>
+    <string name="module_load_ko_exit_code">Exit code: %d</string>
+    <string name="module_load_ko_no_output">(no output)</string>
+    <string name="module_load_ko_not_ko">That file does not look like a kernel module (.ko).</string>
+    <string name="module_load_ko_copy_failed">Could not copy the selected file.</string>
+    <string name="module_load_ko_too_large">That file is too large to be a kernel module.</string>
     <string name="module_repos">Repos</string>
     <string name="module_repos_sort_updated">Updated time</string>
     <string name="module_repos_sort_name">Name</string>

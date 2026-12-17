@@ -222,6 +222,50 @@ fun toggleModule(id: String, enable: Boolean): Boolean {
     return result
 }
 
+data class KernelModuleLoadResult(val code: Int, val output: String) {
+    val isSuccess: Boolean get() = code == 0
+}
+
+/**
+ * Load a kernel module (.ko) through `ksud insmod`, which binds undefined
+ * symbols before calling init_module. The path and the parameter string are
+ * each passed as a single shell-quoted argument, so neither a crafted file
+ * name nor crafted parameters can inject shell commands; ksud joins its
+ * parameter arguments back into the init_module parameter string.
+ */
+fun insmodKernelModule(path: String, params: String): KernelModuleLoadResult {
+    val cmd = buildString {
+        append(getKsuDaemonPath())
+        append(" insmod ")
+        append(path.shellQuote())
+        if (params.isNotBlank()) {
+            append(' ')
+            append(params.trim().shellQuote())
+        }
+    }
+    val out = ArrayList<String>()
+    val err = ArrayList<String>()
+    val result = withNewRootShell {
+        newJob().add(cmd).to(out, err).exec()
+    }
+    val output = (out + err).joinToString("\n").trim()
+    Log.i(TAG, "insmod $path result: ${result.code}")
+    return KernelModuleLoadResult(result.code, output)
+}
+
+/**
+ * Raw /proc/modules lines, or null when it cannot be read (for example a
+ * kernel built without CONFIG_MODULES has no /proc/modules at all).
+ */
+fun listLoadedKernelModules(): List<String>? {
+    val out = ArrayList<String>()
+    val result = withNewRootShell {
+        newJob().add("cat /proc/modules").to(out, null).exec()
+    }
+    if (!result.isSuccess) return null
+    return out.map { it.trim() }.filter { it.isNotEmpty() }
+}
+
 fun undoUninstallModule(id: String): Boolean {
     val cmd = "module undo-uninstall $id"
     val result = execKsud(cmd, true)

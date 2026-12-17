@@ -75,6 +75,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
@@ -205,6 +206,7 @@ fun ModulePagerMaterial(
 
     val shortcutState = rememberModuleShortcutState(context)
     val showShortcutDialog = remember { mutableStateOf(false) }
+    val loadKernelModuleState = rememberLoadKernelModuleState()
     val confirmDialog = rememberConfirmDialog(
         onConfirm = {
             when (val request = confirmDialogState?.request) {
@@ -304,7 +306,7 @@ fun ModulePagerMaterial(
                             expanded = showDropdown,
                             onDismissRequest = { showDropdown = false }
                         ) {
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
                                 CheckableDropdownMenuItem(
                                     text = { Text(stringResource(R.string.module_sort_action_first)) },
                                     checked = uiState.sortActionFirst,
@@ -336,6 +338,19 @@ fun ModulePagerMaterial(
                                         actions.onToggleSortEnabledFirst()
                                     },
                                     shapes = MenuDefaults.itemShape(index = 1, count = 2),
+                                )
+                            }
+                            Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
+                                SelectableDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.module_load_ko)) },
+                                    selected = false,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        showDropdown = false
+                                        loadKernelModuleState.open()
+                                    },
+                                    shapes = MenuDefaults.itemShape(index = 0, count = 1),
                                 )
                             }
                         }
@@ -494,6 +509,8 @@ fun ModulePagerMaterial(
             showShortcutDialog.value = false
         },
     )
+
+    LoadKernelModuleDialogsMaterial(loadKernelModuleState)
 }
 
 @Composable

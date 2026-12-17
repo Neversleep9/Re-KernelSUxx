@@ -44,6 +44,24 @@
     <string name="module_install_prompt_with_name">Modul berikut akan dipasang: %1$s</string>
     <string name="module_sort_action_first">Urutkan (Aksi dahulu)</string>
     <string name="module_sort_enabled_first">Urutkan (Aktif dahulu)</string>
+    <string name="module_load_ko">Muat modul kernel (.ko)</string>
+    <string name="module_load_ko_loaded">Sedang dimuat</string>
+    <string name="module_load_ko_loaded_empty">Tidak ada modul kernel yang sedang dimuat.</string>
+    <string name="module_load_ko_loaded_unavailable">Tidak dapat membaca /proc/modules. Kernel ini mungkin dibangun tanpa dukungan modul (CONFIG_MODULES).</string>
+    <string name="module_load_ko_choose">Pilih berkas .ko</string>
+    <string name="module_load_ko_confirm_title">Muat modul kernel ini?</string>
+    <string name="module_load_ko_params_label">Parameter (opsional)</string>
+    <string name="module_load_ko_params_hint">key=val key2=val2</string>
+    <string name="module_load_ko_warning">Ini memuat kode langsung ke kernel yang sedang berjalan. Modul yang dibangun untuk kernel lain bisa membuat perangkat crash atau rusak, dan jika kernel tidak bisa membongkar modul, satu-satunya cara menghapusnya adalah memulai ulang. Hanya muat modul yang Anda percaya dan yang dibangun untuk kernel ini persis.</string>
+    <string name="module_load_ko_load">Muat</string>
+    <string name="module_load_ko_loading">Memuat…</string>
+    <string name="module_load_ko_success">Modul kernel dimuat</string>
+    <string name="module_load_ko_failed">Gagal memuat modul kernel</string>
+    <string name="module_load_ko_exit_code">Kode keluar: %d</string>
+    <string name="module_load_ko_no_output">(tidak ada keluaran)</string>
+    <string name="module_load_ko_not_ko">Berkas itu tampaknya bukan modul kernel (.ko).</string>
+    <string name="module_load_ko_copy_failed">Tidak dapat menyalin berkas yang dipilih.</string>
+    <string name="module_load_ko_too_large">Berkas itu terlalu besar untuk sebuah modul kernel.</string>
     <string name="module_repos">Repositori</string>
     <string name="module_repos_sort_updated">Waktu diperbarui</string>
     <string name="module_repos_sort_name">Nama</string>

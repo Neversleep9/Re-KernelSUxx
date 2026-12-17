@@ -186,6 +186,7 @@ fun ModulePagerMiuix(
 
     val shortcutState = rememberModuleShortcutState(context)
     val showShortcutDialog = remember { mutableStateOf(false) }
+    val loadKernelModuleState = rememberLoadKernelModuleState()
 
     val pickShortcutIconLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -280,6 +281,13 @@ fun ModulePagerMiuix(
                                     onClick = {
                                         actions.onToggleSortEnabledFirst()
                                         dismiss()
+                                    },
+                                )
+                                GlassPopupItem(
+                                    text = stringResource(R.string.module_load_ko),
+                                    onClick = {
+                                        dismiss()
+                                        loadKernelModuleState.open()
                                     },
                                 )
                             }
@@ -514,6 +522,7 @@ fun ModulePagerMiuix(
             showShortcutDialog.value = false
         },
     )
+    LoadKernelModuleDialogsMiuix(loadKernelModuleState)
 }
 
 @Composable
