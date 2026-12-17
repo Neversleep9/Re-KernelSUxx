@@ -51,6 +51,31 @@ static noinline bool __ksu_is_allow_uid_copy(uid_t uid)
 	return __ksu_is_allow_uid(uid);
 }
 
+/*
+ * Without ksud there is nothing to hand su to. Leave the path alone
+ * instead of escaping to root and falling back to sh, and do not
+ * pretend /system/bin/su exists for faccessat/stat either. The check
+ * runs under ksu_cred: an app uid cannot traverse /data/adb, so a
+ * plain kern_path() would report ksud missing on every install.
+ */
+static bool ksu_ksud_exists(void)
+{
+	struct path path;
+	const struct cred *saved;
+	int err;
+
+	if (!ksu_cred)
+		return true;
+
+	saved = override_creds(ksu_cred);
+	err = kern_path(KSUD_PATH, 0, &path);
+	revert_creds(saved);
+	if (err)
+		return false;
+	path_put(&path);
+	return true;
+}
+
 static __always_inline bool is_su_allowed(const void **ptr_to_check)
 {
 	if (test_thread_flag(TIF_KSU_DISABLE_KSU))
@@ -319,6 +344,11 @@ static __always_inline void ksu_sucompat_user_execve(const char __user **filenam
 	if (!is_user_filename_su(filename_user))
 		return;
 
+	if (!ksu_ksud_exists()) {
+		pr_info("su_compat: no ksud, skip %s su\n", syscall_name);
+		return;
+	}
+
 	if (!!escape_with_root_profile())
 		return;
 
@@ -339,6 +369,9 @@ static __always_inline void ksu_sucompat_user_common(const char __user **filenam
 		return;
 
 	if (!is_user_filename_su(filename_user))
+		return;
+
+	if (!ksu_ksud_exists())
 		return;
 
 	if (!__builtin_strcmp(syscall_name, "sys_faccessat"))
@@ -424,6 +457,11 @@ static __always_inline void ksu_sucompat_kernel_execve(int *restrict fd, void **
 	ksu_sulog_emit_sucompat_pre(*filename_ptr, nullptr, u_argv);
 	if (!is_kernel_filename_su((const char **)filename_ptr))
 		return;
+
+	if (!ksu_ksud_exists()) {
+		pr_info("su_compat: no ksud, skip %s su\n", function_name);
+		return;
+	}
 
 	if (!!escape_with_root_profile())
 		return;
