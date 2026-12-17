@@ -2,6 +2,7 @@ package xx.gusss.ksu.ui.navigation3
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -39,9 +40,9 @@ private const val PARAM_TOKEN = "token"
  * Resolved intent action to execute after validation.
  */
 private sealed interface PendingAction {
-    /** Install module(s) from URI — triggered by DownloadService notification or ZIP file open. */
+    /** Install module(s) from URIs — DownloadService, ZIP open, or share sheet. */
     data class InstallModule(
-        val uri: Uri,
+        val uris: List<Uri>,
         val displayName: String,
         val requiresConfirmation: Boolean,
     ) : PendingAction {
@@ -52,7 +53,7 @@ private sealed interface PendingAction {
                         emptyList()
                     } else {
                         listOf(
-                            module.uri,
+                            module.uris.map { it.toString() },
                             module.displayName,
                             module.requiresConfirmation
                         )
@@ -62,8 +63,9 @@ private sealed interface PendingAction {
                     if (list.isEmpty()) {
                         null
                     } else {
+                        @Suppress("UNCHECKED_CAST")
                         InstallModule(
-                            uri = list[0] as Uri,
+                            uris = (list[0] as List<String>).map { it.toUri() },
                             displayName = list[1] as String,
                             requiresConfirmation = list[2] as Boolean
                         )
@@ -112,7 +114,7 @@ private fun resolveIntent(intent: Intent): PendingAction? {
             ?: return null
         val uri = uriString.toUri()
         return PendingAction.InstallModule(
-            uri = uri,
+            uris = listOf(uri),
             displayName = getDisplayName(uri),
             requiresConfirmation = false,
         )
@@ -122,10 +124,28 @@ private fun resolveIntent(intent: Intent): PendingAction? {
     val viewUri = intent.data
     if (viewUri != null && viewUri.scheme == "content" && intent.type in ZIP_MIME_TYPES) {
         return PendingAction.InstallModule(
-            uri = viewUri,
+            uris = listOf(viewUri),
             displayName = getDisplayName(viewUri),
             requiresConfirmation = true,
         )
+    }
+
+    // Share sheet: one or more ZIPs shared into the manager. Only content
+    // URIs with a ZIP mime type are accepted; anything else is ignored so a
+    // stray share cannot reach the module installer.
+    if (intent.type in ZIP_MIME_TYPES) {
+        val shared = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(intent.sharedStream())
+            Intent.ACTION_SEND_MULTIPLE -> intent.sharedStreams()
+            else -> emptyList()
+        }.filter { it.scheme == "content" }.distinct()
+        if (shared.isNotEmpty()) {
+            return PendingAction.InstallModule(
+                uris = shared,
+                displayName = shared.joinToString("\n") { getDisplayName(it) },
+                requiresConfirmation = true,
+            )
+        }
     }
 
     // Check deep links
@@ -135,6 +155,22 @@ private fun resolveIntent(intent: Intent): PendingAction? {
         null -> null
     }
 }
+
+private fun Intent.sharedStream(): Uri? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+        @Suppress("DEPRECATION")
+        getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+    }
+
+private fun Intent.sharedStreams(): List<Uri> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+    } else {
+        @Suppress("DEPRECATION")
+        getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+    }
 
 private fun parseValidatedDeepLink(uri: Uri?): KsuDeepLink? {
     if (uri?.scheme != SCHEME_KSU) return null
@@ -161,21 +197,22 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
     var pendingZipInstall by rememberSaveable(stateSaver = PendingAction.InstallModule.InstallModuleSaver) { mutableStateOf(null) }
     val scope = rememberCoroutineScope()
 
-    // A one-shot script ZIP opens the run page, which also offers installing it as a module.
-    val openModuleZip: (Uri) -> Unit = { uri ->
+    // A single one-shot script ZIP opens the run page, which also offers
+    // installing it as a module. Multiple ZIPs go straight to flashing.
+    val openModuleZips: (List<Uri>) -> Unit = { uris ->
         scope.launch {
-            val script = ScriptRepository.peekOneshot(uri)
+            val script = if (uris.size == 1) ScriptRepository.peekOneshot(uris.first()) else null
             if (script != null) {
-                navigator.push(Route.ScriptRun(ScriptRunArg(uri, offerInstall = true, displayName = script.name)))
+                navigator.push(Route.ScriptRun(ScriptRunArg(uris.first(), offerInstall = true, displayName = script.name)))
             } else {
-                navigator.push(Route.Flash(FlashIt.FlashModules(listOf(uri))))
+                navigator.push(Route.Flash(FlashIt.FlashModules(uris)))
             }
         }
     }
 
     val installDialog = rememberConfirmDialog(
         onConfirm = {
-            pendingZipInstall?.let { action -> openModuleZip(action.uri) }
+            pendingZipInstall?.let { action -> openModuleZips(action.uris) }
             pendingZipInstall = null
         },
         onDismiss = { pendingZipInstall = null }
@@ -199,13 +236,21 @@ fun IntentDispatcher(intentChannel: ReceiveChannel<Intent>) {
                     pendingZipInstall = action
                     installDialog.showConfirm(
                         title = resources.getString(R.string.module),
-                        content = resources.getString(
-                            R.string.module_install_prompt_with_name,
-                            "\n${action.displayName}"
-                        )
+                        content = if (action.uris.size == 1) {
+                            resources.getString(
+                                R.string.module_install_prompt_with_name,
+                                "\n${action.displayName}"
+                            )
+                        } else {
+                            resources.getString(
+                                R.string.module_install_prompt_multi,
+                                action.uris.size,
+                                "\n${action.displayName}"
+                            )
+                        }
                     )
                 } else {
-                    openModuleZip(action.uri)
+                    openModuleZips(action.uris)
                 }
             }
 
