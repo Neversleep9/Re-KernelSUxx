@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,11 +28,28 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.Notes
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,6 +67,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -157,7 +176,7 @@ fun ColorPaletteScreenMiuix(
                     }
                 }
                 item(key = "themePreviews") {
-                    ThemeModePreviews(state, wide, actions.onSetThemeMode)
+                    ThemeModePreviews(state, wide, aurora, actions.onSetThemeMode)
                 }
                 item(key = "themePreferences") {
                     Card(
@@ -165,9 +184,10 @@ fun ColorPaletteScreenMiuix(
                             .fillMaxWidth()
                             .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
                     ) {
-                        FollowSystemSetting(state.currentColorMode, actions.onSetThemeMode)
+                        FollowSystemSetting(state.currentColorMode, aurora, actions.onSetThemeMode)
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_monet),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.AutoAwesome, Color(0xFFBF5AF2)) }) else null,
                             checked = uiState.miuixMonet,
                             onCheckedChange = {
                                 actions.onSetMiuixMonet(it)
@@ -200,6 +220,7 @@ fun ColorPaletteScreenMiuix(
                                 GlassDropdownPreference(
                                     backdrop = LocalPageBackdrop.current,
                                     title = stringResource(id = R.string.settings_key_color),
+                                    startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.ColorLens, Color(0xFFFF375F)) }) else null,
                                     items = colorItems,
                                     selectedIndex = colorValues.indexOf(uiState.keyColor).takeIf { it >= 0 } ?: 0,
                                     onSelectedIndexChange = { index ->
@@ -211,6 +232,7 @@ fun ColorPaletteScreenMiuix(
                                 GlassDropdownPreference(
                                     backdrop = LocalPageBackdrop.current,
                                     title = stringResource(R.string.settings_color_style),
+                                    startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Palette, Color(0xFF5E5CE6)) }) else null,
                                     items = styles.map { it.name },
                                     selectedIndex = state.currentPaletteStyle.ordinal,
                                     onSelectedIndexChange = { index ->
@@ -224,6 +246,7 @@ fun ColorPaletteScreenMiuix(
                                 GlassDropdownPreference(
                                     backdrop = LocalPageBackdrop.current,
                                     title = stringResource(R.string.settings_color_spec),
+                                    startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Tune, Color(0xFF64D2FF)) }) else null,
                                     items = specs.map { it.name },
                                     selectedIndex = specs.indexOf(state.currentColorSpec).coerceAtLeast(0),
                                     enabled = !isCmf,
@@ -233,6 +256,7 @@ fun ColorPaletteScreenMiuix(
                                 )
                                 SwitchPreference(
                                     title = stringResource(R.string.settings_theme_pure_black),
+                                    startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.DarkMode, Color(0xFF1C1C1E)) }) else null,
                                     summary = stringResource(R.string.settings_theme_pure_black_summary),
                                     checked = uiState.miuixPureBlack,
                                     onCheckedChange = actions.onSetMiuixPureBlack,
@@ -246,6 +270,7 @@ fun ColorPaletteScreenMiuix(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_enable_blur),
+                                startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.BlurOn, Color(0xFF64D2FF)) }) else null,
                                 summary = stringResource(id = R.string.settings_enable_blur_summary),
                                 checked = uiState.enableBlur,
                                 onCheckedChange = {
@@ -256,6 +281,7 @@ fun ColorPaletteScreenMiuix(
                         var sliderValue by remember(uiState.pageScale) { mutableFloatStateOf(uiState.pageScale) }
                         ArrowPreference(
                             title = stringResource(id = R.string.settings_page_scale),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.ZoomIn, Color(0xFFFF9F0A)) }) else null,
                             summary = stringResource(id = R.string.settings_page_scale_summary),
                             endActions = {
                                 Text(
@@ -288,12 +314,14 @@ fun ColorPaletteScreenMiuix(
                         GlassDropdownPreference(
                             backdrop = LocalPageBackdrop.current,
                             title = stringResource(R.string.settings_floating_bottom_bar),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Dashboard, Color(0xFF30D158)) }) else null,
                             items = bottomBarStyles,
                             selectedIndex = bottomBarStyle,
                             onSelectedIndexChange = { actions.onSetEnableFloatingBottomBar(it == 1) },
                         )
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_navigation_badge),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Notifications, Color(0xFFFF453A)) }) else null,
                             summary = stringResource(id = R.string.settings_navigation_badge_summary),
                             checked = uiState.enableNavigationBadge,
                             onCheckedChange = actions.onSetEnableNavigationBadge,
@@ -301,6 +329,7 @@ fun ColorPaletteScreenMiuix(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_enable_predictive_back),
+                                startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.ArrowBack, Color(0xFF0A84FF)) }) else null,
                                 summary = stringResource(id = R.string.settings_enable_predictive_back_summary),
                                 checked = uiState.enablePredictiveBack,
                                 onCheckedChange = actions.onSetEnablePredictiveBack,
@@ -308,6 +337,7 @@ fun ColorPaletteScreenMiuix(
                         }
                         SwitchPreference(
                             title = stringResource(id = R.string.settings_enable_swipe_dismiss),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Swipe, Color(0xFF30D158)) }) else null,
                             summary = stringResource(id = R.string.settings_enable_swipe_dismiss_summary),
                             checked = uiState.enableSwipeDismiss,
                             onCheckedChange = actions.onSetEnableSwipeDismiss,
@@ -315,6 +345,7 @@ fun ColorPaletteScreenMiuix(
                         GlassDropdownPreference(
                             backdrop = LocalPageBackdrop.current,
                             title = stringResource(id = R.string.settings_pager_gesture_mode),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Gesture, Color(0xFFFF9F0A)) }) else null,
                             items = listOf(
                                 stringResource(id = R.string.settings_pager_gesture_native),
                                 stringResource(id = R.string.settings_pager_gesture_cross_axis),
@@ -330,6 +361,7 @@ fun ColorPaletteScreenMiuix(
                         var linesValue by remember(uiState.moduleDescriptionMaxLines) { mutableIntStateOf(uiState.moduleDescriptionMaxLines) }
                         BasicComponent(
                             title = stringResource(id = R.string.settings_module_description_max_lines),
+                            startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.Notes, Color(0xFFFFD60A)) }) else null,
                             summary = stringResource(id = R.string.settings_module_description_max_lines_summary),
                             endActions = {
                                 Text(
@@ -378,7 +410,7 @@ fun ColorPaletteScreenMiuix(
 }
 
 @Composable
-private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, onSetThemeMode: (Int) -> Unit) {
+private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, aurora: Boolean, onSetThemeMode: (Int) -> Unit) {
     val isDark = state.currentColorMode.usesDarkColors()
     Row(
         modifier = Modifier
@@ -387,6 +419,25 @@ private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, onSetTh
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (aurora) {
+            AuroraThemeModePreview(
+                title = stringResource(R.string.settings_theme_mode_light),
+                dark = false,
+                colors = previewMonetColors(state, dark = false),
+                selected = !isDark,
+                onClick = { onSetThemeMode(ColorMode.LIGHT.value) },
+                modifier = Modifier.weight(1f),
+            )
+            AuroraThemeModePreview(
+                title = stringResource(R.string.settings_theme_mode_dark),
+                dark = true,
+                colors = previewMonetColors(state, dark = true),
+                selected = isDark,
+                onClick = { onSetThemeMode(ColorMode.DARK.value) },
+                modifier = Modifier.weight(1f),
+            )
+            return@Row
+        }
         ThemeModePreview(
             title = stringResource(R.string.settings_theme_mode_light),
             dark = false,
@@ -409,10 +460,11 @@ private fun ThemeModePreviews(state: ColorPaletteUiState, wide: Boolean, onSetTh
 }
 
 @Composable
-private fun FollowSystemSetting(mode: ColorMode, onSetThemeMode: (Int) -> Unit) {
+private fun FollowSystemSetting(mode: ColorMode, aurora: Boolean, onSetThemeMode: (Int) -> Unit) {
     val isDark = mode.usesDarkColors()
     SwitchPreference(
         title = stringResource(R.string.settings_theme_mode_system),
+        startAction = if (aurora) ({ AuroraRowIcon(Icons.Rounded.BrightnessAuto, Color(0xFF0A84FF)) }) else null,
         checked = mode.isSystem,
         onCheckedChange = { followSystem ->
             val nextMode = if (followSystem) ColorMode.SYSTEM else if (isDark) ColorMode.DARK else ColorMode.LIGHT
@@ -574,5 +626,154 @@ private fun AuroraThemeBanner() {
                 color = colorScheme.onSurfaceVariantSummary,
             )
         }
+    }
+}
+
+/** iOS-style colored icon square used by Aurora theme rows. */
+@Composable
+private fun AuroraRowIcon(icon: ImageVector, color: Color) {
+    Box(
+        modifier = Modifier
+            .padding(end = 12.dp)
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = Color.White,
+        )
+    }
+}
+
+/** Aurora Light/Dark choice: large glass preview card with a mini UI inside. */
+@Composable
+private fun AuroraThemeModePreview(
+    title: String,
+    dark: Boolean,
+    colors: Colors?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = colorScheme.primary
+    val base = colors?.background ?: if (dark) Color(0xFF101016) else Color(0xFFF2F2F7)
+    val tint = if (dark) Color(0xFF2C2C3A) else Color(0xFFDCE6FF)
+    val glass = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.65f)
+    val bar = if (dark) Color.White.copy(alpha = 0.55f) else Color(0xFF3A3A4A).copy(alpha = 0.55f)
+    val faintBar = bar.copy(alpha = 0.35f)
+    Card(
+        modifier = modifier.selectable(
+            selected = selected,
+            interactionSource = null,
+            indication = null,
+            role = Role.RadioButton,
+            onClick = onClick,
+        ),
+        cornerRadius = 28.dp,
+        insideMargin = PaddingValues(10.dp),
+        colors = CardDefaults.defaultColors(color = Color.Transparent),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.82f)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.verticalGradient(listOf(tint, base)))
+                .border(
+                    width = if (selected) 2.5.dp else 1.dp,
+                    color = if (selected) accent else Color.White.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(22.dp),
+                )
+                .padding(14.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(bar),
+                )
+                AuroraMiniGlassCard(glass, bar, faintBar, height = 64)
+                AuroraMiniGlassCard(glass, bar, faintBar, height = 48)
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .fillMaxWidth(0.78f)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(glass),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(4) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (index == 0) accent else faintBar),
+                        )
+                    }
+                }
+            }
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            color = if (selected) accent else colorScheme.onSurfaceSecondary,
+            style = textStyles.body2,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun AuroraMiniGlassCard(glass: Color, bar: Color, faintBar: Color, height: Int) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(glass)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.8f)
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(bar),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.55f)
+                .height(10.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(faintBar),
+        )
     }
 }
