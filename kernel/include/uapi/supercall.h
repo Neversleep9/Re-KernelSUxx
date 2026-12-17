@@ -272,4 +272,22 @@ struct ksu_lookup_symbols_cmd {
 #define KSU_IOCTL_DISABLE_KSU			_IO('K', 27)
 #define KSU_IOCTL_SET_SELINUX_HIDE_DENY		_IOW('K', 28, struct ksu_set_selinux_hide_deny_cmd)
 
+/*
+ * Downstream ioctls 100/101, numbering shared with BakaSU so tools
+ * written against it keep working. Unlike BakaSU, 100 is not
+ * always_allow here: the full version string fingerprints the
+ * driver, so both require manager or root. Additive, UAPI stays 7.
+ */
+#define KSU_FULL_VERSION_STRING 255
+struct ksu_get_full_version_cmd {
+	char version_full[KSU_FULL_VERSION_STRING]; /* Output */
+};
+
+struct ksu_hook_type_cmd {
+	char hook_type[32]; /* Output */
+};
+
+#define KSU_IOCTL_GET_FULL_VERSION		_IOC(_IOC_READ, 'K', 100, 0)
+#define KSU_IOCTL_HOOK_TYPE			_IOC(_IOC_READ, 'K', 101, 0)
+
 #endif
