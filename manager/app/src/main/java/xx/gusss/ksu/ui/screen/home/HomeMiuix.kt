@@ -969,15 +969,12 @@ private fun InfoCard(
                         selinuxDisplay,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InfoCell(
-                        Modifier.weight(1f),
-                        MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
-                        stringResource(R.string.home_seccomp_status),
-                        seccompDisplay,
-                    )
-                    Spacer(Modifier.weight(1f))
-                }
+                InfoCell(
+                    Modifier.fillMaxWidth(),
+                    MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
+                    stringResource(R.string.home_seccomp_status),
+                    seccompDisplay,
+                )
                 InfoCell(
                     Modifier.fillMaxWidth(),
                     MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
