@@ -25,7 +25,9 @@ static const struct ksu_feature_handler kernel_umount_handler = {
 	.set_handler = kernel_umount_feature_set,
 };
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+/* path_umount is 5.9+, but backports exist; the compat resolver
+ * (tools/kernel_compat.mk) probes fs/namespace.c for it. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0) || defined(KSU_HAS_PATH_UMOUNT)
 extern int path_umount(struct path *path, int flags);
 
 static inline void ksu_umount_mnt(const char *mnt, struct path *path, int flags)
@@ -71,11 +73,7 @@ static inline void try_umount(const char *mnt, int flags)
 		return;
 	}
 
-#ifndef KSU_HAS_PATH_UMOUNT
-    ksu_umount_mnt(mnt, &path, flags);
-#else
-	ksu_umount_mnt(&path, flags);
-#endif
+	ksu_umount_mnt(mnt, &path, flags);
 }
 static inline int ksu_handle_umount(struct cred *new, const struct cred *old)
 {
