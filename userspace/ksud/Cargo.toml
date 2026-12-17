@@ -13,6 +13,7 @@ log.workspace = true
 rust-embed = { version = "8", features = [
     "debug-embed",
     "compression", # must clean build after updating binaries
+    "include-exclude", # arm ksud embeds only the aarch64 .ko files
 ] }
 which = "8"
 sha1 = "0.11"
