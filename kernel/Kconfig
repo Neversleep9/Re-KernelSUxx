@@ -106,6 +106,17 @@ config KSU_DEBUG
 	help
 	  Enable KernelSU debug mode.
 
+config KSU_DISABLE_POLICY
+	bool "disable per-app policy profiles"
+	depends on KSU
+	default n
+	help
+	  Ignore per-app root/non-root profile customisation. Granted
+	  apps still get su, but always with the default root profile,
+	  and module umount follows the allowlist only: granted apps
+	  keep mounts, everyone else is umounted. The manager can still
+	  grant and revoke su; profile details it sends are discarded.
+
 config KSU_HEURISTIC_IN_TREE_BUILD
 	bool "heuristic. do NOT touch"
 	depends on KSU

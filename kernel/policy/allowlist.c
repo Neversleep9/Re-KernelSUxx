@@ -146,6 +146,7 @@ static bool profile_valid(struct app_profile *profile)
 		return false;
 	}
 
+#ifndef CONFIG_KSU_DISABLE_POLICY
 	if (profile->allow_su) {
 		if (profile->rp_config.profile.groups_count > KSU_MAX_GROUPS) {
 			pr_err("invalid groups_count in app_profile: %s\n", profile->key);
@@ -160,6 +161,7 @@ static bool profile_valid(struct app_profile *profile)
 			return false;
 		}
 	}
+#endif
 
 	return true;
 }
@@ -185,6 +187,18 @@ int ksu_set_app_profile(struct app_profile *profile)
 		pr_err("Failed to set app profile: invalid profile!\n");
 		return -EINVAL;
 	}
+
+#ifdef CONFIG_KSU_DISABLE_POLICY
+	/* Keep the grant itself, drop every customisation. */
+	profile->rp_config.use_default = true;
+	memset(profile->rp_config.template_name, 0,
+	       sizeof(profile->rp_config.template_name));
+	memset(&profile->rp_config.profile, 0,
+	       sizeof(profile->rp_config.profile));
+	profile->nrp_config.use_default = true;
+	memset(&profile->nrp_config.profile, 0,
+	       sizeof(profile->nrp_config.profile));
+#endif
 
 	// only allow default non root profile
 	if (unlikely(profile->curr_uid == KSU_APP_PROFILE_PRESERVE_UID && strcmp(profile->key, "$") != 0)) {
@@ -367,6 +381,10 @@ void ksu_put_app_profile(struct app_profile *profile)
 
 struct root_profile *ksu_get_root_profile(uid_t uid)
 {
+#ifdef CONFIG_KSU_DISABLE_POLICY
+	(void)uid;
+	return &default_root_profile;
+#else
 	struct perm_data *p = NULL;
 	struct root_profile *res;
 
@@ -400,6 +418,7 @@ retry:
 
 	rcu_read_unlock();
 	return res;
+#endif
 }
 
 void ksu_put_root_profile(struct root_profile *profile)
