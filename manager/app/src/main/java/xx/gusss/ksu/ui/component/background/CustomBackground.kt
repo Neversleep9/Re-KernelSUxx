@@ -75,7 +75,12 @@ object CustomBackground {
      * previous background untouched) when the image cannot be read or
      * decoded. Must be called off the main thread.
      */
-    fun importImage(context: Context, uri: Uri): Boolean {
+    fun importImage(
+        context: Context,
+        uri: Uri,
+        focalX: Float = 0.5f,
+        focalY: Float = 0.5f,
+    ): Boolean {
         val staging = File(context.cacheDir, "custom_background_import.tmp")
         val encoded = File(context.filesDir, "custom_background_encoded.tmp")
         return try {
@@ -95,7 +100,8 @@ object CustomBackground {
             }
             val decoded = decodeSampled(staging, MAX_DIMENSION) ?: return false
             val oriented = applyExifOrientation(staging, decoded)
-            val scaled = scaleToMaxDimension(oriented, MAX_DIMENSION)
+            val cropped = cropToDisplayAspect(context, oriented, focalX, focalY)
+            val scaled = scaleToMaxDimension(cropped, MAX_DIMENSION)
             val written = FileOutputStream(encoded).use { sink ->
                 scaled.compress(Bitmap.CompressFormat.JPEG, 90, sink)
             }
@@ -195,6 +201,42 @@ object CustomBackground {
     private fun clearCache() {
         cachedKey = null
         cachedBitmap = null
+    }
+
+    /**
+     * Crop to the display aspect ratio around the focal point chosen in
+     * the crop dialog, so the stored image fills the screen without the
+     * renderer stretching or centre-cropping away the subject.
+     */
+    private fun cropToDisplayAspect(
+        context: Context,
+        bitmap: Bitmap,
+        focalX: Float,
+        focalY: Float,
+    ): Bitmap {
+        val metrics = context.resources.displayMetrics
+        if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) return bitmap
+        val targetAspect = metrics.widthPixels.toFloat() / metrics.heightPixels
+        val sourceAspect = bitmap.width.toFloat() / bitmap.height
+        if (kotlin.math.abs(sourceAspect - targetAspect) < 0.01f) return bitmap
+        val cropWidth: Int
+        val cropHeight: Int
+        if (sourceAspect > targetAspect) {
+            cropHeight = bitmap.height
+            cropWidth = (bitmap.height * targetAspect).roundToInt().coerceIn(1, bitmap.width)
+        } else {
+            cropWidth = bitmap.width
+            cropHeight = (bitmap.width / targetAspect).roundToInt().coerceIn(1, bitmap.height)
+        }
+        val left = ((bitmap.width - cropWidth) * focalX.coerceIn(0f, 1f))
+            .roundToInt().coerceIn(0, bitmap.width - cropWidth)
+        val top = ((bitmap.height - cropHeight) * focalY.coerceIn(0f, 1f))
+            .roundToInt().coerceIn(0, bitmap.height - cropHeight)
+        return try {
+            Bitmap.createBitmap(bitmap, left, top, cropWidth, cropHeight)
+        } catch (_: Exception) {
+            bitmap
+        }
     }
 
     private fun decodeSampled(source: File, maxDimension: Int): Bitmap? {

@@ -21,8 +21,23 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import xx.gusss.ksu.R
+import xx.gusss.ksu.data.model.Module
 import xx.gusss.ksu.ui.util.module.Shortcut
 import kotlin.math.roundToInt
+
+/** Extra module details shown by the show-more toggle: label res to value. */
+fun moduleDetailLines(module: Module, yes: String, no: String): List<Pair<Int, String>> =
+    buildList {
+        add(R.string.module_id to module.id)
+        add(R.string.module_version_code to module.versionCode.toString())
+        if (module.updateJson.isNotBlank()) {
+            add(R.string.module_update_json to module.updateJson)
+        }
+        add(R.string.module_metamodule to if (module.metamodule) yes else no)
+        add(R.string.module_webui to if (module.hasWebUi) yes else no)
+        add(R.string.module_action_script to if (module.hasActionScript) yes else no)
+    }
 
 enum class ShortcutType {
     Action,

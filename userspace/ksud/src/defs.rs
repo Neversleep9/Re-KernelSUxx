@@ -22,6 +22,9 @@ mod android {
     /// Persisted selinux_hide deny override list, one `stype ttype class perm`
     /// per line; re-applied at post-fs-data
     pub const SELINUX_HIDE_DENY_PATH: &str = concatcp!(WORKING_DIR, "selinux_hide_deny");
+    /// Persisted kernel-umount entries (`{"paths": {path: flags}}`),
+    /// re-applied at post-fs-data; see umount_config.rs
+    pub const UMOUNT_CONFIG_PATH: &str = concatcp!(WORKING_DIR, ".umount");
 
     pub const PROFILE_DIR: &str = concatcp!(WORKING_DIR, "profile/");
     pub const PROFILE_SELINUX_DIR: &str = concatcp!(PROFILE_DIR, "selinux/");

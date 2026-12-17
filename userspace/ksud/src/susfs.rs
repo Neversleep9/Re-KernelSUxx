@@ -369,15 +369,27 @@ fn detect() -> Result<Detection> {
     })
 }
 
+/// Early phase: settings that must be in place before module scripts and
+/// the first apps run, or zygote caches the unhidden mounts / real uname.
 #[cfg(target_os = "android")]
-pub fn apply_config(config: &Config) -> Result<()> {
-    for path in &config.sus_paths {
-        add_sus_path_live(path, false).with_context(|| format!("Apply sus_path {path}"))?;
-        info!("susfs: added sus_path {path}");
-    }
+fn apply_early(config: &Config) -> Result<()> {
+    set_toggle_live(CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS, config.hide_mounts)
+        .context("Apply hide_mounts")?;
     if let Some((release, version)) = &config.uname {
         set_uname_live(release, version).context("Apply uname spoof")?;
         info!("susfs: set uname release={release} version={version}");
+    }
+    set_toggle_live(CMD_SUSFS_ENABLE_LOG, config.log).context("Apply log")?;
+    Ok(())
+}
+
+/// Late phase: entries whose targets only exist once boot has finished
+/// mounting (sus_paths, cmdline consumers, package UIDs).
+#[cfg(target_os = "android")]
+fn apply_late(config: &Config) -> Result<()> {
+    for path in &config.sus_paths {
+        add_sus_path_live(path, false).with_context(|| format!("Apply sus_path {path}"))?;
+        info!("susfs: added sus_path {path}");
     }
     if let Some(cmdline) = &config.cmdline {
         set_cmdline_live(cmdline).context("Apply cmdline spoof")?;
@@ -387,33 +399,54 @@ pub fn apply_config(config: &Config) -> Result<()> {
         set_priority_uids_live(packages).context("Apply priority UID filter")?;
         info!("susfs: set priority UID packages: {}", packages.join(","));
     }
-    set_toggle_live(CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS, config.hide_mounts)
-        .context("Apply hide_mounts")?;
-    set_toggle_live(CMD_SUSFS_ENABLE_LOG, config.log).context("Apply log")?;
     Ok(())
 }
 
-/// Re-apply the saved config at boot. Best effort: a failure only warns,
-/// it never fails the boot stage.
 #[cfg(target_os = "android")]
-pub fn boot_apply() {
+pub fn apply_config(config: &Config) -> Result<()> {
+    apply_early(config)?;
+    apply_late(config)
+}
+
+#[cfg(target_os = "android")]
+fn boot_config() -> Option<Config> {
     let config = match load_config() {
         Ok(config) => config,
         Err(error) => {
             warn!("Load SUSFS config failed: {error:#}");
-            return;
+            return None;
         }
     };
     if config == Config::default() {
-        return;
+        return None;
     }
     if crate::utils::is_safe_mode() {
         warn!("safe mode, skip SUSFS apply");
-        return;
+        return None;
     }
-    match apply_config(&config) {
-        Ok(()) => info!("SUSFS config applied"),
-        Err(error) => warn!("Apply SUSFS config failed: {error:#}"),
+    Some(config)
+}
+
+/// Post-fs-data phase, before module scripts. Best effort: a failure only
+/// warns, it never fails the boot stage.
+#[cfg(target_os = "android")]
+pub fn boot_apply_early() {
+    if let Some(config) = boot_config() {
+        match apply_early(&config) {
+            Ok(()) => info!("SUSFS early config applied"),
+            Err(error) => warn!("Apply SUSFS early config failed: {error:#}"),
+        }
+    }
+}
+
+/// Boot-completed phase. Best effort, like [`boot_apply_early`].
+#[cfg(target_os = "android")]
+pub fn boot_apply_late() {
+    if let Some(config) = boot_config() {
+        match apply_late(&config) {
+            Ok(()) => info!("SUSFS late config applied"),
+            Err(error) => warn!("Apply SUSFS late config failed: {error:#}"),
+        }
     }
 }
 
@@ -463,6 +496,92 @@ pub enum Command {
     },
     /// Re-apply the saved config now
     Apply,
+}
+
+/// Whether the running kernel answers SUSFS control commands.
+#[cfg(target_os = "android")]
+pub fn is_available() -> bool {
+    matches!(query_text::<16>(CMD_SUSFS_SHOW_VERSION), Ok(Some(_)))
+}
+
+/// Compatibility entry point for the classic `ksu_susfs` tool name, which
+/// module scripts call directly. Only the operations this ksud implements
+/// are translated; anything else fails loudly instead of pretending.
+#[cfg(target_os = "android")]
+pub fn run_compat(args: &[String]) -> Result<()> {
+    let rest = &args[1.min(args.len())..];
+    let (op, op_args) = rest
+        .split_first()
+        .map_or(("", &[][..]), |(op, rest)| (op.as_str(), rest));
+    let need = |count: usize| -> Result<()> {
+        if op_args.len() < count {
+            bail!("ksu_susfs {op}: expected {count} argument(s)");
+        }
+        Ok(())
+    };
+    match op {
+        "add_sus_path" => {
+            need(1)?;
+            run(Command::AddPath {
+                path: op_args[0].clone(),
+            })
+        }
+        "add_sus_path_loop" => {
+            need(1)?;
+            run(Command::AddPathLoop {
+                path: op_args[0].clone(),
+            })
+        }
+        "hide_sus_mnts_for_non_su_procs" => {
+            need(1)?;
+            run(Command::HideMounts {
+                enabled: op_args[0].clone(),
+            })
+        }
+        "set_uname" => {
+            need(1)?;
+            run(Command::SetUname {
+                release: op_args[0].clone(),
+                version: op_args.get(1).cloned().unwrap_or_else(|| "default".into()),
+            })
+        }
+        "enable_log" => {
+            need(1)?;
+            run(Command::Log {
+                enabled: op_args[0].clone(),
+            })
+        }
+        "set_cmdline_or_bootconfig" => {
+            need(1)?;
+            run(Command::SetCmdline {
+                cmdline: op_args.join(" "),
+            })
+        }
+        "set_priority_uid_filter" => run(Command::SetPriorityUids {
+            packages: op_args.to_vec(),
+        }),
+        "show" => {
+            ensure_root()?;
+            let detection = detect()?;
+            match op_args.first().map(String::as_str) {
+                Some("version") => println!("{}", detection.version.as_deref().unwrap_or("")),
+                Some("variant") => println!("{}", detection.variant.as_deref().unwrap_or("")),
+                Some("enabled_features") => {
+                    for feature in &detection.features {
+                        println!("{feature}");
+                    }
+                }
+                _ => bail!("ksu_susfs show: expected version, variant or enabled_features"),
+            }
+            Ok(())
+        }
+        "" => bail!(
+            "usage: ksu_susfs <add_sus_path|add_sus_path_loop|hide_sus_mnts_for_non_su_procs|set_uname|enable_log|set_cmdline_or_bootconfig|set_priority_uid_filter|show> ..."
+        ),
+        other => bail!(
+            "ksu_susfs {other} is not supported by this ksud (supported: add_sus_path, add_sus_path_loop, hide_sus_mnts_for_non_su_procs, set_uname, enable_log, set_cmdline_or_bootconfig, set_priority_uid_filter, show)"
+        ),
+    }
 }
 
 #[cfg(target_os = "android")]

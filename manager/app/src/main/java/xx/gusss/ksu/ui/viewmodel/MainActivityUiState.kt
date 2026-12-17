@@ -9,6 +9,7 @@ data class MainActivityUiState(
     val appSettings: AppSettings,
     val pageScale: Float,
     val enableBlur: Boolean,
+    val progressiveBlurRadius: Float = 25f,
     val enableFloatingBottomBar: Boolean,
     val enableNavigationBadge: Boolean,
     val enableSwipeDismiss: Boolean,

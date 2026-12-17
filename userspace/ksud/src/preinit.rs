@@ -121,7 +121,9 @@ fn disk_usage(path: &Path) -> u64 {
 fn available(path: &Path) -> Result<u64> {
     let st = rustix::fs::statvfs(path)
         .with_context(|| format!("Failed to statvfs {}", path.display()))?;
-    Ok(st.f_bfree * st.f_frsize)
+    // f_bavail, not f_bfree: reserved blocks are not writable by us, so
+    // counting them would over-commit /metadata and fail mid-sync.
+    Ok(st.f_bavail * st.f_frsize)
 }
 
 /// The runner refuses anything that is not owned by root or is writable by group/other.

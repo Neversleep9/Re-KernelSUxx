@@ -201,8 +201,14 @@ fun HomePagerMaterial(
             if (summary != null) {
                 SummaryCards(summary = summary, actions = actions)
             }
-            InfoCard(systemInfo = state.systemInfo)
-            SupportLinks(onOpenUrl = actions.onOpenUrl)
+            InfoCard(
+                systemInfo = state.systemInfo,
+                simpleMode = state.simpleMode,
+                showIcons = state.homeCardIcons
+            )
+            if (!state.simpleMode) {
+                SupportLinks(onOpenUrl = actions.onOpenUrl)
+            }
             Spacer(
                 Modifier.height(
                     bottomInnerPadding
@@ -589,6 +595,8 @@ private fun SupportLinks(
 private fun InfoCard(
     systemInfo: SystemInfo,
     modifier: Modifier = Modifier,
+    simpleMode: Boolean = false,
+    showIcons: Boolean = true,
 ) {
     @Composable
     fun InfoCardItem(
@@ -600,7 +608,11 @@ private fun InfoCard(
         SegmentedListItem(
             modifier = modifier,
             headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
-            leadingContent = { Icon(imageVector = icon, contentDescription = label) },
+            leadingContent = if (showIcons) {
+                { Icon(imageVector = icon, contentDescription = label) }
+            } else {
+                null
+            },
             supportingContent = {
                 Text(
                     text = content,
@@ -666,22 +678,69 @@ private fun InfoCard(
         SegmentedColumn(
             modifier = Modifier.fillMaxWidth(),
             insetGrouped = true,
-            content = listOf(
-                {
+            content = buildList {
+                add {
                     InfoCardItem(
                         icon = Icons.Filled.Security,
                         label = stringResource(R.string.home_selinux_status),
                         content = selinuxDisplay,
                     )
-                },
-                {
+                }
+                add {
                     InfoCardItem(
                         icon = Icons.Filled.FilterList,
                         label = stringResource(R.string.home_seccomp_status),
                         content = seccompDisplay,
                     )
-                },
-            )
+                }
+                if (!simpleMode) {
+                    if (systemInfo.androidVersion.isNotEmpty()) {
+                        add {
+                            InfoCardItem(
+                                icon = Icons.Filled.Smartphone,
+                                label = stringResource(R.string.home_android_version),
+                                content = systemInfo.androidVersion,
+                            )
+                        }
+                    }
+                    if (systemInfo.hookType.isNotEmpty()) {
+                        add {
+                            InfoCardItem(
+                                icon = Icons.Filled.DeveloperBoard,
+                                label = stringResource(R.string.home_hook_type),
+                                content = systemInfo.hookType,
+                            )
+                        }
+                    }
+                    if (systemInfo.zygisk.isNotEmpty()) {
+                        add {
+                            InfoCardItem(
+                                icon = Icons.Filled.Extension,
+                                label = stringResource(R.string.home_zygisk),
+                                content = systemInfo.zygisk,
+                            )
+                        }
+                    }
+                    if (systemInfo.metamodule.isNotEmpty()) {
+                        add {
+                            InfoCardItem(
+                                icon = Icons.Filled.Extension,
+                                label = stringResource(R.string.home_metamodule),
+                                content = systemInfo.metamodule,
+                            )
+                        }
+                    }
+                    if (systemInfo.susfs.isNotEmpty()) {
+                        add {
+                            InfoCardItem(
+                                icon = Icons.Filled.Security,
+                                label = stringResource(R.string.home_susfs),
+                                content = systemInfo.susfs,
+                            )
+                        }
+                    }
+                }
+            }
         )
     }
 }

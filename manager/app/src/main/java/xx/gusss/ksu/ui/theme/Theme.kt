@@ -166,6 +166,9 @@ val LocalGlassOpacity = staticCompositionLocalOf { GLASS_OPACITY_DEFAULT }
 
 val LocalEnableBlur = staticCompositionLocalOf { false }
 
+/** Progressive blur radius in dp chosen in Settings. */
+val LocalProgressiveBlurRadius = staticCompositionLocalOf { 25f }
+
 val LocalEnableFloatingBottomBar = staticCompositionLocalOf { false }
 
 

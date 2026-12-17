@@ -1,6 +1,7 @@
 package xx.gusss.ksu.ui
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -111,6 +112,7 @@ import xx.gusss.ksu.ui.theme.ColorMode
 import xx.gusss.ksu.ui.theme.KernelSUTheme
 import xx.gusss.ksu.ui.theme.LocalColorMode
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
+import xx.gusss.ksu.ui.theme.LocalProgressiveBlurRadius
 import xx.gusss.ksu.ui.theme.LocalEnableFloatingBottomBar
 import xx.gusss.ksu.ui.theme.LocalEnableNavigationBadge
 import xx.gusss.ksu.ui.theme.LocalGlassBackground
@@ -139,6 +141,10 @@ import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.pagerGestureOverride
 
 class MainActivity : ComponentActivity() {
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(xx.gusss.ksu.ui.util.AppLanguage.wrap(newBase))
+    }
 
     private val intentChannel = Channel<Intent>(capacity = Channel.BUFFERED)
     private var contentReady = false
@@ -238,6 +244,7 @@ class MainActivity : ComponentActivity() {
                 LocalDensity provides density,
                 LocalColorMode provides effectiveAppSettings.colorMode.value,
                 LocalEnableBlur provides uiState.enableBlur,
+                LocalProgressiveBlurRadius provides uiState.progressiveBlurRadius,
                 LocalEnableFloatingBottomBar provides uiState.enableFloatingBottomBar,
                 LocalEnableNavigationBadge provides uiState.enableNavigationBadge,
                 LocalModuleDescriptionMaxLines provides uiState.moduleDescriptionMaxLines,
@@ -518,10 +525,15 @@ fun MainScreen(
         NavigationBadgeState()
     }
     val surfaceColor = when (uiMode) {
-        UiMode.Material -> MaterialTheme.colorScheme.surface // Blur is not used in Material, this is just a placeholder
+        UiMode.Material -> MaterialTheme.colorScheme.surface
         UiMode.Miuix, UiMode.Aurora -> MiuixTheme.colorScheme.surface
     }
-    val blurBackdrop = rememberBlurBackdrop(uiMode != UiMode.Material && enableBlur && !useNavigationRail && !enableFloatingBottomBar)
+    // Material gets the progressive bottom-bar blur; Miuix/Aurora keep
+    // their glass bar. Both sample the pager through this backdrop.
+    val blurBackdrop = rememberBlurBackdrop(
+        enableBlur && !useNavigationRail && !enableFloatingBottomBar,
+        backgroundColor = surfaceColor
+    )
 
     val backdrop = rememberLayerBackdrop(backgroundColor = surfaceColor)
 

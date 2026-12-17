@@ -22,6 +22,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -749,6 +750,7 @@ fun ModuleItem(
     val hasDescription = module.description.isNotBlank()
     val maxLinesLimit = LocalModuleDescriptionMaxLines.current
     var expanded by rememberSaveable(module.id) { mutableStateOf(false) }
+    var showMore by rememberSaveable(module.id) { mutableStateOf(false) }
 
     Card(
         modifier = Modifier
@@ -864,6 +866,33 @@ fun ModuleItem(
                 textDecoration = textDecoration
             )
         }
+
+        if (showMore) {
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                moduleDetailLines(
+                    module,
+                    stringResource(id = R.string.module_value_yes),
+                    stringResource(id = R.string.module_value_no)
+                ).forEach { (label, value) ->
+                    Text(
+                        text = "${stringResource(id = label)}: $value",
+                        fontSize = 12.sp,
+                        color = colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = stringResource(id = if (showMore) R.string.module_show_less else R.string.module_show_more),
+            fontSize = 13.sp,
+            fontWeight = FontWeight(550),
+            color = colorScheme.primary,
+            modifier = Modifier
+                .clickable { showMore = !showMore }
+                .padding(vertical = 6.dp)
+        )
 
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),

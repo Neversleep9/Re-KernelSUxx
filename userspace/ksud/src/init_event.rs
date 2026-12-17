@@ -117,6 +117,14 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("apply selinux_hide deny override failed: {e:#}");
     }
 
+    // re-apply persistent umount entries before module scripts run, so
+    // apps spawned from here on already see the mounts hidden
+    crate::umount_config::load_umount_config();
+
+    // SUSFS early phase (hide mounts, uname, log) before module scripts;
+    // the rest is applied at boot-completed, see susfs::boot_apply_late
+    crate::susfs::boot_apply_early();
+
     // execute metamodule post-fs-data script first (priority)
     if let Err(e) = metamodule::exec_stage_script("post-fs-data", wait) {
         warn!("exec metamodule post-fs-data script failed: {e}");
@@ -127,8 +135,6 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("exec post-fs-data scripts failed: {e}");
     }
 
-    // re-apply the saved SUSFS config (no-op when none is saved)
-    crate::susfs::boot_apply();
     crate::boot_hide::boot_apply();
     crate::uts_view::boot_apply();
 
@@ -214,6 +220,10 @@ pub fn on_boot_completed() {
     info!("on_boot_completed triggered!");
 
     crate::preinit::on_boot_completed();
+
+    // SUSFS late phase (sus_paths, cmdline, priority UIDs): targets are
+    // mounted and package UIDs exist by now
+    crate::susfs::boot_apply_late();
 
     run_stage("boot-completed", ScriptWait::NoWait);
     record_boot_stage("boot-completed", BOOT_COMPLETED_BOOT_ID_PATH);

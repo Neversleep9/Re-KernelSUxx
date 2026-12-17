@@ -1,5 +1,6 @@
 package xx.gusss.ksu.ui.webui
 
+import android.content.Context
 import android.os.Build
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
@@ -36,6 +37,10 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 
 @SuppressLint("SetJavaScriptEnabled")
 class WebUIActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(xx.gusss.ksu.ui.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
 
         enableEdgeToEdge()

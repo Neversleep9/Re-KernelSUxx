@@ -186,11 +186,17 @@ pub fn is_safe_mode() -> bool {
     safemode
 }
 
-pub fn get_zip_uncompressed_size(zip_path: &str) -> Result<u64> {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(zip_path)?)?;
+/// Total uncompressed size of all entries in an already-open archive.
+/// The sum is checked: entry sizes come from the ZIP headers, so a crafted
+/// archive must not wrap the total around to a small value.
+pub fn get_zip_uncompressed_size<R: std::io::Read + std::io::Seek>(
+    zip: &mut zip::ZipArchive<R>,
+) -> Result<u64> {
     let mut total: u64 = 0;
     for i in 0..zip.len() {
-        total += zip.by_index(i)?.size();
+        total = total
+            .checked_add(zip.by_index(i)?.size())
+            .context("zip uncompressed size overflow")?;
     }
     Ok(total)
 }
@@ -421,10 +427,7 @@ pub fn ensure_session_cgroup() {
     // its process list may be readable depending on SELinux policy.
     let tighten = || {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            defs::SESSION_CGROUP,
-            std::fs::Permissions::from_mode(0o700),
-        )
+        std::fs::set_permissions(defs::SESSION_CGROUP, std::fs::Permissions::from_mode(0o700))
     };
     let procs = Path::new(defs::SESSION_CGROUP).join("cgroup.procs");
     if procs.exists() {

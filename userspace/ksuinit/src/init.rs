@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use rustix::fs::{Mode, symlink, unlink};
 use rustix::{
     fs::{Access, CWD, FileType, access, makedev, mkdir, mknodat},
-    mount::{UnmountFlags, mount, unmount, MountFlags},
+    mount::{MountFlags, UnmountFlags, mount, unmount},
 };
 
 struct AutoUmount {
@@ -27,7 +27,7 @@ fn mount_filesystem(name: &str, mountpoint: &str) -> Result<()> {
         ErrorKind::AlreadyExists => Ok(()),
         _ => Err(err),
     })?;
-    
+
     mount(name, mountpoint, name, MountFlags::empty(), "")?;
     Ok(())
 }
@@ -114,7 +114,11 @@ fn load_module_from_path(path: &str) -> Result<()> {
     anyhow::ensure!(rustix::process::getpid().is_init(), "Invalid process");
     let buffer = std::fs::read(path).with_context(|| format!("Cannot read file {}", path))?;
     let params = std::fs::read("/ksu_config").unwrap_or_default();
-    let params = unsafe { CString::from_vec_unchecked(params) };
+    // Checked conversion: an embedded NUL would silently truncate the
+    // parameter string the kernel parses (and from_vec_unchecked on such
+    // input is UB-adjacent). No preset block_modules default is appended;
+    // only what boot-patch wrote into /ksu_config is passed through.
+    let params = CString::new(params).context("KernelSU module parameters contain a NUL byte")?;
     log::info!("load kernelsu with params {params:?}");
     ksuinit::load_module(&buffer, &params)
 }

@@ -21,7 +21,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -30,9 +33,12 @@ import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.LocalMainPagerState
 import xx.gusss.ksu.ui.theme.LocalGlassBackground
+import xx.gusss.ksu.ui.theme.LocalProgressiveBlurRadius
+import xx.gusss.ksu.ui.util.progressiveBarBlur
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 
 @Composable
-fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
+fun BottomBarMaterial(navigationBadge: NavigationBadgeState, blurBackdrop: LayerBackdrop? = null) {
     val fullFeatured = Natives.isFullFeatured()
 
     val mainPagerState = LocalMainPagerState.current
@@ -47,13 +53,24 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
     val pages = if (fullFeatured) listOf(0, 1, 2, 3) else listOf(0, 3)
     val items = pages.map { allItems[it] }
 
+    val progressiveRadius = LocalProgressiveBlurRadius.current
+    val useProgressiveBlur = blurBackdrop != null && progressiveRadius > 0f
+    Box(
+        modifier = Modifier.progressiveBarBlur(
+            backdrop = blurBackdrop,
+            radiusDp = progressiveRadius,
+            blendColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
+        )
+    ) {
     ShortNavigationBar(
         // Slightly stronger tint than the cards so the bar reads as the
         // concept's floating glass pill over bright parts of the image.
-        containerColor = if (LocalGlassBackground.current) {
-            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
+        // With progressive blur the blurred backdrop provides the tint.
+        containerColor = when {
+            useProgressiveBlur -> Color.Transparent
+            LocalGlassBackground.current ->
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.52f)
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
             WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -85,6 +102,7 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
                 }
             )
         }
+    }
     }
 }
 

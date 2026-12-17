@@ -17,7 +17,16 @@ data class SystemInfo(
     val deviceModel: String,
     val fingerprint: String,
     val selinuxStatus: String,
-    val seccompStatus: Int
+    val seccompStatus: Int,
+    val androidVersion: String = "",
+    /** "LKM" or "Built-in"; empty when the kernel mode is unknown. */
+    val hookType: String = "",
+    /** Detected Zygisk implementation module id; empty when none. */
+    val zygisk: String = "",
+    /** Active metamodule id; empty when none. */
+    val metamodule: String = "",
+    /** Detected SUSFS module id; empty when none. */
+    val susfs: String = ""
 )
 
 fun getManagerVersion(context: Context): ManagerVersion {

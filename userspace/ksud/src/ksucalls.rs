@@ -454,6 +454,51 @@ pub fn umount_list_del(path: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+// The kernel's add_try_umount handler also answers these two modes
+// (kernel/downstream/toolkit.h); they are not in the generated UAPI
+// bindings. GETSIZE writes the total byte size of the serialized list to
+// `arg`, GETLIST fills `arg` with the entries as consecutive
+// NUL-terminated paths. Flags are not serialized, so only paths come back.
+const KSU_UMOUNT_GETSIZE: u8 = 107;
+const KSU_UMOUNT_GETLIST: u8 = 108;
+
+/// List the mount points currently in the kernel umount list.
+pub fn umount_list_list() -> anyhow::Result<Vec<String>> {
+    let mut total_size: usize = 0;
+    let mut size_cmd = ksu_uapi::ksu_add_try_umount_cmd {
+        arg: &raw mut total_size as u64,
+        flags: 0,
+        mode: KSU_UMOUNT_GETSIZE,
+    };
+    ksuctl(ksu_uapi::KSU_IOCTL_ADD_TRY_UMOUNT, &raw mut size_cmd)?;
+
+    if total_size == 0 {
+        return Ok(Vec::new());
+    }
+
+    let mut buffer = vec![0u8; total_size];
+    let mut list_cmd = ksu_uapi::ksu_add_try_umount_cmd {
+        arg: buffer.as_mut_ptr() as u64,
+        flags: 0,
+        mode: KSU_UMOUNT_GETLIST,
+    };
+    ksuctl(ksu_uapi::KSU_IOCTL_ADD_TRY_UMOUNT, &raw mut list_cmd)?;
+
+    let mut list = Vec::new();
+    let mut cursor = 0;
+    while cursor < buffer.len() {
+        let Some(null_pos) = buffer[cursor..].iter().position(|&b| b == 0) else {
+            bail!("malformed umount list: missing NUL terminator");
+        };
+        let end = cursor + null_pos;
+        if end > cursor {
+            list.push(String::from_utf8_lossy(&buffer[cursor..end]).into_owned());
+        }
+        cursor = end + 1;
+    }
+    Ok(list)
+}
+
 /// Set current process's process group to init_group (pgid = 0)
 pub fn set_init_pgrp() -> Result<()> {
     ksuctl(

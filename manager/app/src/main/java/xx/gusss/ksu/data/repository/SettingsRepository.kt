@@ -37,6 +37,15 @@ interface SettingsRepository {
     var superuserSortOption: Int
     var suLogFilters: Set<String>?
     var autoJailbreak: Boolean
+    /** BCP-47 tag chosen in-app; empty follows the system locale. */
+    var appLanguage: String
+    var alternateIcon: Boolean
+    var simpleMode: Boolean
+    var homeCardIcons: Boolean
+    /** Progressive blur radius in dp for bars that support it. */
+    var progressiveBlurRadius: Float
+    /** Umount paths added from the manager, as "path|flags" entries. */
+    var umountPaths: Set<String>
     var useSoftReboot: Boolean
     val intentToken: String
 

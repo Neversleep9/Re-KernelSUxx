@@ -25,7 +25,14 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.DisplaySettings
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.LayersClear
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhonelinkLock
@@ -92,6 +99,14 @@ fun SettingPagerMaterial(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val snackBarHost = remember { SnackbarHostState() }
     val pickBackground = rememberCustomBackgroundPicker(actions.onImportCustomBackground)
+    val (backupAllowlist, restoreAllowlist) = rememberAllowlistLaunchers(actions)
+    var showUmountAdd by rememberSaveable { mutableStateOf(false) }
+    if (showUmountAdd) {
+        UmountAddDialog(
+            onDismiss = { showUmountAdd = false },
+            onAdd = actions.onAddUmountPath
+        )
+    }
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
 
@@ -172,6 +187,89 @@ fun SettingPagerMaterial(
                         )
                     }
                 }
+            )
+
+            SegmentedColumn(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                insetGrouped = true,
+                content = listOf(
+                    {
+                        SegmentedDropdownItem(
+                            icon = Icons.Filled.Language,
+                            title = stringResource(id = R.string.settings_language),
+                            summary = stringResource(id = R.string.settings_language_summary),
+                            items = APP_LANGUAGE_OPTIONS.map { stringResource(id = it.second) },
+                            selectedIndex = appLanguageIndex(uiState.appLanguage),
+                            onItemSelected = { actions.onSetAppLanguage(APP_LANGUAGE_OPTIONS[it].first) }
+                        )
+                    },
+                    {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Apps,
+                            title = stringResource(id = R.string.settings_alternate_icon),
+                            summary = stringResource(id = R.string.settings_alternate_icon_summary),
+                            checked = uiState.alternateIcon,
+                            onCheckedChange = actions.onSetAlternateIcon
+                        )
+                    },
+                    {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Tune,
+                            title = stringResource(id = R.string.settings_simple_mode),
+                            summary = stringResource(id = R.string.settings_simple_mode_summary),
+                            checked = uiState.simpleMode,
+                            onCheckedChange = actions.onSetSimpleMode
+                        )
+                    },
+                    {
+                        SegmentedSwitchItem(
+                            icon = Icons.Filled.Home,
+                            title = stringResource(id = R.string.settings_home_card_icons),
+                            summary = stringResource(id = R.string.settings_home_card_icons_summary),
+                            checked = uiState.homeCardIcons,
+                            onCheckedChange = actions.onSetHomeCardIcons
+                        )
+                    },
+                    {
+                        var radiusValue by remember(uiState.progressiveBlurRadius) {
+                            mutableFloatStateOf(uiState.progressiveBlurRadius)
+                        }
+                        SegmentedItemContainer {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Filled.BlurOn, stringResource(id = R.string.settings_progressive_blur_radius))
+                                    Text(
+                                        text = stringResource(id = R.string.settings_progressive_blur_radius),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        modifier = Modifier.weight(1f).padding(start = 12.dp)
+                                    )
+                                    Text(
+                                        text = "${radiusValue.toInt()}dp",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IosSlider(
+                                    value = radiusValue,
+                                    onValueChange = {
+                                        radiusValue = it
+                                        actions.onSetProgressiveBlurRadius(it)
+                                    },
+                                    onValueChangeFinished = {
+                                        actions.onSetProgressiveBlurRadius(radiusValue)
+                                    },
+                                    valueRange = 0f..50f,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                )
             )
 
             SegmentedColumn(
@@ -346,6 +444,70 @@ fun SettingPagerMaterial(
                     }
                 }
             )
+
+            KsuIsValid {
+                SegmentedColumn(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
+                    insetGrouped = true,
+                    content = buildList {
+                        add {
+                            SegmentedListItem(
+                                onClick = backupAllowlist,
+                                headlineContent = { Text(stringResource(id = R.string.settings_allowlist_backup)) },
+                                supportingContent = { Text(stringResource(id = R.string.settings_allowlist_backup_summary)) },
+                                leadingContent = { Icon(Icons.Filled.Backup, stringResource(id = R.string.settings_allowlist_backup)) }
+                            )
+                        }
+                        add {
+                            SegmentedListItem(
+                                onClick = restoreAllowlist,
+                                headlineContent = { Text(stringResource(id = R.string.settings_allowlist_restore)) },
+                                supportingContent = { Text(stringResource(id = R.string.settings_allowlist_restore_summary)) },
+                                leadingContent = { Icon(Icons.Filled.Restore, stringResource(id = R.string.settings_allowlist_restore)) }
+                            )
+                        }
+                        add {
+                            SegmentedListItem(
+                                onClick = { showUmountAdd = true },
+                                headlineContent = { Text(stringResource(id = R.string.umount_add_path)) },
+                                supportingContent = {
+                                    Text(
+                                        if (uiState.umountPaths.isEmpty()) {
+                                            stringResource(id = R.string.umount_no_paths)
+                                        } else {
+                                            stringResource(id = R.string.umount_path_manager_summary)
+                                        }
+                                    )
+                                },
+                                leadingContent = { Icon(Icons.Filled.LayersClear, stringResource(id = R.string.umount_path_manager)) }
+                            )
+                        }
+                        uiState.umountPaths.forEach { entry ->
+                            add {
+                                SegmentedListItem(
+                                    onClick = { actions.onRemoveUmountPath(entry) },
+                                    headlineContent = { Text(entry.substringBefore('|')) },
+                                    supportingContent = {
+                                        Text("${stringResource(id = R.string.umount_flags)}: ${entry.substringAfter('|', "0")}")
+                                    },
+                                    leadingContent = {
+                                        Icon(Icons.Filled.Delete, stringResource(id = R.string.umount_add_path))
+                                    }
+                                )
+                            }
+                        }
+                        if (uiState.umountPaths.isNotEmpty()) {
+                            add {
+                                SegmentedListItem(
+                                    onClick = actions.onWipeUmountPaths,
+                                    headlineContent = { Text(stringResource(id = R.string.umount_wipe)) },
+                                    leadingContent = { Icon(Icons.Filled.Delete, stringResource(id = R.string.umount_wipe)) }
+                                )
+                            }
+                        }
+                    }
+                )
+            }
 
             val profileTemplate = stringResource(id = R.string.settings_profile_template)
             KsuIsValid {

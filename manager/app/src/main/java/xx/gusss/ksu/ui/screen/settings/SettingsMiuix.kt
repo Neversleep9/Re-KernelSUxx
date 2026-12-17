@@ -105,6 +105,14 @@ fun SettingPagerMiuix(
     val showUninstallDialog = rememberSaveable { mutableStateOf(false) }
     val showSendLogDialog = rememberSaveable { mutableStateOf(false) }
     val pickBackground = rememberCustomBackgroundPicker(actions.onImportCustomBackground)
+    val (backupAllowlist, restoreAllowlist) = rememberAllowlistLaunchers(actions)
+    var showUmountAdd by rememberSaveable { mutableStateOf(false) }
+    if (showUmountAdd) {
+        UmountAddDialog(
+            onDismiss = { showUmountAdd = false },
+            onAdd = actions.onAddUmountPath
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -205,6 +213,69 @@ fun SettingPagerMiuix(
                             title = stringResource(id = R.string.settings_theme),
                             summary = stringResource(id = R.string.settings_theme_summary),
                             onClick = actions.onOpenTheme
+                        )
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        GlassDropdownPreference(
+                            backdrop = LocalPageBackdrop.current,
+                            title = stringResource(id = R.string.settings_language),
+                            summary = stringResource(id = R.string.settings_language_summary),
+                            items = APP_LANGUAGE_OPTIONS.map { stringResource(id = it.second) },
+                            selectedIndex = appLanguageIndex(uiState.appLanguage),
+                            onSelectedIndexChange = { actions.onSetAppLanguage(APP_LANGUAGE_OPTIONS[it].first) }
+                        )
+                        InsetDivider()
+                        SwitchPreference(
+                            title = stringResource(id = R.string.settings_alternate_icon),
+                            summary = stringResource(id = R.string.settings_alternate_icon_summary),
+                            checked = uiState.alternateIcon,
+                            onCheckedChange = actions.onSetAlternateIcon
+                        )
+                        InsetDivider()
+                        SwitchPreference(
+                            title = stringResource(id = R.string.settings_simple_mode),
+                            summary = stringResource(id = R.string.settings_simple_mode_summary),
+                            checked = uiState.simpleMode,
+                            onCheckedChange = actions.onSetSimpleMode
+                        )
+                        InsetDivider()
+                        SwitchPreference(
+                            title = stringResource(id = R.string.settings_home_card_icons),
+                            summary = stringResource(id = R.string.settings_home_card_icons_summary),
+                            checked = uiState.homeCardIcons,
+                            onCheckedChange = actions.onSetHomeCardIcons
+                        )
+                        InsetDivider()
+                        var radiusValue by remember(uiState.progressiveBlurRadius) {
+                            mutableFloatStateOf(uiState.progressiveBlurRadius)
+                        }
+                        BasicComponent(
+                            title = stringResource(id = R.string.settings_progressive_blur_radius),
+                            endActions = {
+                                Text(
+                                    text = "${radiusValue.toInt()}dp",
+                                    color = colorScheme.onSurfaceVariantActions,
+                                )
+                            },
+                            bottomAction = {
+                                Slider(
+                                    value = radiusValue,
+                                    onValueChange = {
+                                        radiusValue = it
+                                        actions.onSetProgressiveBlurRadius(it)
+                                    },
+                                    onValueChangeFinished = {
+                                        actions.onSetProgressiveBlurRadius(radiusValue)
+                                    },
+                                    valueRange = 0f..50f,
+                                    hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+                                )
+                            },
                         )
                     }
 
@@ -333,6 +404,50 @@ fun SettingPagerMiuix(
 
                     }
                     if (showCategory("security")) {
+                    KsuIsValid {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            ArrowPreference(
+                                title = stringResource(id = R.string.settings_allowlist_backup),
+                                summary = stringResource(id = R.string.settings_allowlist_backup_summary),
+                                onClick = backupAllowlist
+                            )
+                            InsetDivider()
+                            ArrowPreference(
+                                title = stringResource(id = R.string.settings_allowlist_restore),
+                                summary = stringResource(id = R.string.settings_allowlist_restore_summary),
+                                onClick = restoreAllowlist
+                            )
+                            InsetDivider()
+                            ArrowPreference(
+                                title = stringResource(id = R.string.umount_add_path),
+                                summary = if (uiState.umountPaths.isEmpty()) {
+                                    stringResource(id = R.string.umount_no_paths)
+                                } else {
+                                    stringResource(id = R.string.umount_path_manager_summary)
+                                },
+                                onClick = { showUmountAdd = true }
+                            )
+                            uiState.umountPaths.forEach { entry ->
+                                InsetDivider()
+                                ArrowPreference(
+                                    title = entry.substringBefore('|'),
+                                    summary = "${stringResource(id = R.string.umount_flags)}: ${entry.substringAfter('|', "0")}",
+                                    onClick = { actions.onRemoveUmountPath(entry) }
+                                )
+                            }
+                            if (uiState.umountPaths.isNotEmpty()) {
+                                InsetDivider()
+                                ArrowPreference(
+                                    title = stringResource(id = R.string.umount_wipe),
+                                    onClick = actions.onWipeUmountPaths
+                                )
+                            }
+                        }
+                    }
                     KsuIsValid {
                         Card(
                             modifier = Modifier

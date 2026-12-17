@@ -62,6 +62,7 @@ class MainActivityViewModel(
             appSettings = ThemeController.getAppSettings(),
             pageScale = settingRepo.pageScale,
             enableBlur = settingRepo.enableBlur,
+            progressiveBlurRadius = settingRepo.progressiveBlurRadius,
             enableFloatingBottomBar = settingRepo.enableFloatingBottomBar,
             enableNavigationBadge = settingRepo.enableNavigationBadge,
             enableSwipeDismiss = settingRepo.enableSwipeDismiss,

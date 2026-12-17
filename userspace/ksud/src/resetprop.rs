@@ -250,6 +250,34 @@ fn run_from_args(args: &[String]) -> Result<()> {
     Ok(())
 }
 
+const fn direct_resetprop() -> ResetProp {
+    ResetProp {
+        skip_svc: true,
+        persistent: false,
+        persist_only: false,
+        verbose: false,
+        show_context: false,
+        rebuild: false,
+    }
+}
+
+/// Read a property directly from the property area, bypassing
+/// property_service (works for ro.* properties).
+pub fn get_property_direct(name: &str) -> Result<Option<String>> {
+    sys_prop::init().context("Failed to initialize system property API")?;
+    Ok(direct_resetprop().get(name))
+}
+
+/// Write a property directly to the property area, bypassing
+/// property_service (works for ro.* properties).
+pub fn set_property_direct(name: &str, value: &str) -> Result<()> {
+    sys_prop::init().context("Failed to initialize system property API")?;
+    direct_resetprop()
+        .set(name, value)
+        .with_context(|| format!("Failed to set {name}"))?;
+    Ok(())
+}
+
 /// Load system.prop file using internal resetprop API.
 ///
 /// Equivalent to `resetprop -n --file <path>`.
