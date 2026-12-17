@@ -29,6 +29,7 @@ config KSU_TAMPER_SYSCALL_TABLE
 	bool "tamper sys_call_table for sucompat + sys_reboot"
 	depends on KSU
 	depends on (ARM || ARM64)
+	default y if ARM
 	default n
 	help
 	  Use a high-performance syscall table hijacking method demonstrated on zx2c4's
@@ -36,7 +37,10 @@ config KSU_TAMPER_SYSCALL_TABLE
 	  sys_faccessat, sys_newfstat_ret.
 	  As syscalls are called directly, it avoids indirect branch (blr) overhead and
 	  complies with Clang CFI.
-	  Verified on 3.0 ~ 7.1.
+	  On ARM32 this is the only hook path: there is no branch-link
+	  hooking and no other sys_reboot/supercall entry, so it defaults
+	  to y there and turning it off leaves KernelSU unreachable.
+	  Verified on 3.0 ~ 7.1 on ARM64; ARM32 is not device-verified.
 
 config KSU_DISABLE_32BIT_HOOKS
 	bool "disable 32-bit symbol hooking"

@@ -151,22 +151,8 @@ orig_fn:
 
 #else /* ARM */
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
-static syscall_fn_t armeabi_openat __read_mostly = nullptr;
-extern long sys_openat(const struct pt_regs *regs);
-asmlinkage long hook_armeabi_openat(const struct pt_regs *regs)
-{
-	const char __user *filename = (const char __user *)regs->regs[1];
-	int flags = (int)regs->regs[2];
-
-	int fd = -1;
-	ksu_hosts_file_redirect(filename, flags, &fd);
-	if (fd != -1)
-		return fd;
-orig_fn:
-	return sys_openat(regs);
-}
-#else /* < 4.19 */
+/* Plain arguments on every version, like the syscall table hook:
+ * ARM32 has no pt_regs syscall wrappers or syscall_fn_t. */
 static void *armeabi_openat __read_mostly = nullptr;
 asmlinkage long hook_armeabi_openat(int dfd, const char __user *filename, int flags, umode_t mode)
 {
@@ -177,7 +163,6 @@ asmlinkage long hook_armeabi_openat(int dfd, const char __user *filename, int fl
 orig_fn:
 	return sys_openat(dfd, filename, flags, mode);
 }
-#endif /* < 4.19 */
 #endif /* ARM */
 
 static void ksu_hostsredirect_init()
@@ -195,7 +180,7 @@ static void ksu_hostsredirect_init()
 	replace_syscall((void *)&armeabi_openat, __ARMEABI_openat, (void *)hook_armeabi_openat, compat_sct);
 # endif
 #else
-	replace_syscall((void *)&armeabi_openat, __AARCH64_openat, (void *)hook_armeabi_openat, native_sct);
+	replace_syscall((void *)&armeabi_openat, __ARMEABI_openat, (void *)hook_armeabi_openat, native_sct);
 #endif
 	return;
 }
