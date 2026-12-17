@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Palette
@@ -137,7 +138,8 @@ fun SettingPagerMiuix(
                     if (aurora) {
                         AuroraSettingsHeader(
                             selected = auroraCategory,
-                            onSelect = { auroraCategory = if (auroraCategory == it) null else it },
+                            onSelect = { auroraCategory = it },
+                            onBack = { auroraCategory = null },
                         )
                     }
                     if (showCategory("modules")) {
@@ -614,6 +616,7 @@ private data class AuroraCategory(
 private fun AuroraSettingsHeader(
     selected: String?,
     onSelect: (String) -> Unit,
+    onBack: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -653,7 +656,7 @@ private fun AuroraSettingsHeader(
             )
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
     val categories = listOf(
         AuroraCategory(
             "appearance",
@@ -684,10 +687,37 @@ private fun AuroraSettingsHeader(
             Color(0xFFFF9F0A),
         ),
     )
+    val openCategory = categories.firstOrNull { it.key == selected }
+    if (openCategory != null) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onBack,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.settings),
+                    modifier = Modifier.size(22.dp),
+                    tint = colorScheme.onSurface,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(openCategory.titleRes),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                )
+            }
+        }
+        return
+    }
     categories.chunked(2).forEach { row ->
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             row.forEach { category ->
                 Card(
@@ -696,59 +726,45 @@ private fun AuroraSettingsHeader(
                 ) {
                     Column(
                         modifier = Modifier
-                            .heightIn(min = 124.dp)
-                            .padding(16.dp),
+                            .heightIn(min = 104.dp)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(11.dp))
                                     .background(category.iconColor),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = category.icon,
                                     contentDescription = stringResource(category.titleRes),
-                                    modifier = Modifier.size(26.dp),
+                                    modifier = Modifier.size(23.dp),
                                     tint = Color.White,
                                 )
                             }
-                            if (selected == category.key) {
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color(0xFF30D158))
-                                )
-                            }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             text = stringResource(category.titleRes),
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colorScheme.onSurface,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = stringResource(category.summaryRes),
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
                             color = colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
     }
-    Text(
-        text = stringResource(R.string.settings_category_hint),
-        fontSize = 13.sp,
-        color = colorScheme.onSurfaceVariantSummary,
-        modifier = Modifier.padding(horizontal = 4.dp),
-    )
 }
 
 /** Indented hairline between rows of an inset grouped card. */

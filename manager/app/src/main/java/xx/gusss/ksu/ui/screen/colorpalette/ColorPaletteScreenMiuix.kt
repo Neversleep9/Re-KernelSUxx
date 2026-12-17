@@ -793,14 +793,24 @@ private fun AuroraThemeModePreview(
                 }
             }
         }
-        Text(
-            text = title,
+        // Pill behind the label so it stays readable over a bright
+        // wallpaper, where plain text washed out.
+        Box(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            color = if (selected) accent else colorScheme.onSurfaceSecondary,
-            style = textStyles.body2,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .padding(horizontal = 14.dp, vertical = 3.dp),
+                color = Color.White,
+                style = textStyles.body2,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
