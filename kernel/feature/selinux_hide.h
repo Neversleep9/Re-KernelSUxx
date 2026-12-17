@@ -252,15 +252,21 @@ static __always_inline bool ksu_should_destroy_context(char *str, size_t limit, 
 	if (unlikely(!type_buf))
 		goto check_rule;
 
+	/* Scan every entry even after a hit. Returning early would make the
+	 * scan length depend on the payload, and a caller can observe that as
+	 * a write() latency difference between a tracked type and an
+	 * untracked one. */
+	bool hit = false;
 	size_t offset = 0;
 	while (type_buf->len > offset) {
 		const char *current_entry = type_buf->data + offset;
 
-		if (strnstr(str, current_entry, limit))
-			return true;
+		hit |= !!strnstr(str, current_entry, limit);
 
 		offset = offset + strlen(current_entry) + 1;
 	}
+	if (hit)
+		return true;
 } // scope--
 
 check_rule:
@@ -277,6 +283,8 @@ check_rule:
 	if (unlikely(!rule_buf))
 		return false;
 	
+	/* Same reasoning as the type scan above: no early exit. */
+	bool rule_hit = false;
 	size_t offset = 0;
 	while (rule_buf->len > offset) {
 		const char *src_rule = rule_buf->data + offset;
@@ -285,11 +293,12 @@ check_rule:
 		const char *tgt_rule = src_rule + src_sz;
 		size_t tgt_sz = strlen(tgt_rule) + 1;
 
-		if (strnstr(str, src_rule, str2 - str) && strnstr(str2, tgt_rule, limit - (str2 - str)))
-			return true;
+		rule_hit |= !!(strnstr(str, src_rule, str2 - str) && strnstr(str2, tgt_rule, limit - (str2 - str)));
 
 		offset = offset + src_sz + tgt_sz;
 	}
+	if (rule_hit)
+		return true;
 } // scope--
 	return false;
 }
@@ -311,6 +320,28 @@ static __always_inline void replace_after_second_colon(char *str, size_t bound)
 		second[2] = '6';
 	else
 		second[2] = '7';
+}
+
+/* Same rewrite, but the store happens whether or not the context is tracked.
+ * A conditional store would leave a branch and a write in the tracked path
+ * only, and that is measurable from userspace. */
+static __always_inline void replace_after_second_colon_cond(char *str, size_t bound, bool destroy)
+{
+	if (!str)
+		return;
+
+	const char *first = __builtin_memchr(str, ':', bound);
+	if (!first)
+		return;
+
+	char *second = __builtin_memchr(first, ':', bound - (first - str));
+	if (!second || !second[1] || !second[2])
+		return;
+
+	const char cur_byte = second[2];
+	const char destroyed = (cur_byte != '6') ? '6' : '7';
+
+	second[2] = destroy ? destroyed : cur_byte;
 }
 
 static noinline void do_useless_alloc(size_t sz)

@@ -445,12 +445,20 @@ static __always_inline int ksu_hide_setprocattr_inline(const char *name, void *v
 	if (!str || !str[0])
 		return 0;
 
-	if (!ksu_should_destroy_context(str, size, true))
-		return 0;
-	
-	pr_info_ratelimited("selinux_hide: setprocattr: destroy: %.*s\n", size, str);
-	replace_after_second_colon((char *)str, size);
+	/* Constant-cost tail. The verdict only selects the byte value; the store
+	 * itself and the padding allocation run for every payload, so a tracked
+	 * context and an untracked one cost the same inside this hook. The
+	 * detector times write() to /proc/self/attr/current with a tracked type
+	 * against an invalid one and flags any reproducible gap. */
+	const bool destroy = ksu_should_destroy_context(str, size, true);
+
+	replace_after_second_colon_cond((char *)str, size, destroy);
+
 	do_useless_alloc(size);
+
+	if (IS_ENABLED(CONFIG_KSU_DEBUG) && destroy)
+		pr_info("selinux_hide: setprocattr: destroy: %.*s\n", (int)size, str);
+
 	return 0;
 }
 
@@ -482,24 +490,30 @@ static __always_inline int ksu_hide_setxattr_inline(const char *name, void *valu
 	if (!str || !str[0])
 		return 0;
 
-	if (!ksu_should_destroy_context(str, size, true))
-		return 0;
+	/* Same constant-cost shape as the setprocattr hook. */
+	const bool destroy = ksu_should_destroy_context(str, size, true);
 
- // this is wrong, this just fucks up ratelimit, rethink later, also better to catch in userspace
+	replace_after_second_colon_cond((char *)str, size, destroy);
+
+	do_useless_alloc(size);
+
+	if (IS_ENABLED(CONFIG_KSU_DEBUG) && destroy) {
+		/* Debug builds only: the audit burst is far more expensive than
+		 * the rewrite and would itself be a timing tell. */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 5, 0) && defined(CONFIG_AUDIT)
-	for (int i = 0; i < 16; i++) {
-		struct audit_buffer *ab = audit_log_start(audit_context(), GFP_ATOMIC, AUDIT_SELINUX_ERR);
-		if (!i) {
-			audit_log_format(ab, "op=setxattr invalid_context=");
-			audit_log_n_untrustedstring(ab, str, size);
-		} else
-			audit_log_format(ab, "");
-		audit_log_end(ab);
-	}
+		for (int i = 0; i < 16; i++) {
+			struct audit_buffer *ab = audit_log_start(audit_context(), GFP_ATOMIC, AUDIT_SELINUX_ERR);
+			if (!i) {
+				audit_log_format(ab, "op=setxattr invalid_context=");
+				audit_log_n_untrustedstring(ab, str, size);
+			} else
+				audit_log_format(ab, "");
+			audit_log_end(ab);
+		}
 #endif
-	// destroy
-	pr_info_ratelimited("selinux_hide: inode_setxattr: destroy: %.*s\n", size, str);
-	replace_after_second_colon((char *)str, size);
+		pr_info("selinux_hide: inode_setxattr: destroy: %.*s\n", (int)size, str);
+	}
+
 	return 0;
 }
 
@@ -555,11 +569,25 @@ static __nocfi ssize_t ksu_selinux_transaction_write(struct file *file, const ch
 	 * NUL-terminated string, an access query is three tokens. Scanning the
 	 * full write buffer would also match a hidden-type token planted past
 	 * the parsed region, which the stock parser never sees. */
-	if (ksu_should_destroy_context(kbuf, ksu_selinux_parsed_len(kbuf, len, ino == SEL_CONTEXT), false)) {
-		pr_info_ratelimited("selinux_hide: selinux_transaction_write: destroy: %s \n", kbuf);
-		// buf = (const char __user *)current->mm->start_stack;
-		do_useless_alloc(len);
-		return -EINVAL;
+	/* Constant-cost padding: paid whether or not the payload is tracked,
+	 * so the early -EINVAL return is not measurably cheaper than the
+	 * stock parse path. */
+	do_useless_alloc(len);
+
+	const bool destroy = ksu_should_destroy_context(kbuf, ksu_selinux_parsed_len(kbuf, len, ino == SEL_CONTEXT), false);
+
+	if (destroy) {
+		if (IS_ENABLED(CONFIG_KSU_DEBUG))
+			pr_info("selinux_hide: selinux_transaction_write: destroy: %s \n", kbuf);
+		if (ino == SEL_CONTEXT) {
+			/* Rewrite and let the stock handler reject it, so both
+			 * outcomes pay the same parse. */
+			replace_after_second_colon(kbuf, len);
+			if (copy_to_user((void __user *)buf, kbuf, len))
+				return -EFAULT;
+		} else {
+			return -EINVAL;
+		}
 	}
 
 	ssize_t ret = selinux_transaction_write_fn(file, buf, size, pos);

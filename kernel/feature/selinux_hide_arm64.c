@@ -103,25 +103,25 @@ static char *sh_simple_transaction_get(struct file *file, const char __user *buf
 	size_t parsed_len = ksu_selinux_parsed_len(data, size, ino == SEL_CONTEXT);
 
 	if (ino == SEL_CONTEXT && ksu_should_destroy_context(data, parsed_len, true)) {
-		pr_info_ratelimited("selinux_hide: simple_transaction_get: context: destroy: %s \n", data);
-		do_useless_alloc(size);
-		do_useless_alloc(size);
-		do_useless_alloc(size);
-		return ERR_PTR(-EINVAL);
-
-//		replace_after_second_colon(data, size);
-//		do_useless_alloc(size);
+		/* Rewrite the MLS field and let the stock parser reject the
+		 * context itself. Returning -EINVAL here would skip the parse,
+		 * which is exactly the work the untracked path pays, so the two
+		 * cases would differ in latency. */
+		replace_after_second_colon(data, size);
+		if (IS_ENABLED(CONFIG_KSU_DEBUG))
+			pr_info("selinux_hide: simple_transaction_get: context: destroy: %s \n", data);
 	}
 
 	if (ino == SEL_ACCESS && ksu_should_destroy_context(data, parsed_len, false)) {
-		pr_info("selinux_hide: simple_transaction_get: access: destroy: %s \n", data);
+		/* The access path cannot fall through: letting the stock handler
+		 * run would answer the query. Pay a fixed cost instead so the
+		 * early return is not measurably cheaper. */
 		do_useless_alloc(size);
 		do_useless_alloc(size);
 		do_useless_alloc(size);
+		if (IS_ENABLED(CONFIG_KSU_DEBUG))
+			pr_info("selinux_hide: simple_transaction_get: access: destroy: %s \n", data);
 		return ERR_PTR(-EINVAL);
-
-//		replace_after_second_colon(data, size);
-//		do_useless_alloc(size);
 	}
 	return data;
 
@@ -279,14 +279,17 @@ static __always_inline int should_ret_einval(const char *scontext, u32 scontext_
 	if (current_uid().val < 10000)
 		return 0;
 
-	if (!ksu_should_destroy_context(scontext, scontext_len, true))
+	/* The caller runs the real parser for both outcomes and only overrides
+	 * the return value, so the verdict adds no work of its own. */
+	const bool destroy = ksu_should_destroy_context(scontext, scontext_len, true);
+
+	if (!destroy)
 		return 0;
 
-	pr_info_ratelimited("selinux_hide: security_context_to_sid: destroy: %.*s\n", scontext_len, scontext);
+	if (IS_ENABLED(CONFIG_KSU_DEBUG))
+		pr_info("selinux_hide: security_context_to_sid: destroy: %.*s\n", scontext_len, scontext);
+
 //	replace_after_second_colon(data, size);
-	do_useless_alloc(scontext_len);
-	do_useless_alloc(scontext_len);
-	do_useless_alloc(scontext_len);
 	return -EINVAL;
 }
 
@@ -295,21 +298,17 @@ static __always_inline int should_ret_einval(const char *scontext, u32 scontext_
 static __nocfi int sh_security_context_to_sid_core(struct selinux_state *state, const char *scontext, u32 scontext_len, u32 *sid, u32 def_sid, gfp_t gfp_flags, int force)
 {
 	int fret = should_ret_einval(scontext, scontext_len);
-	if (fret)
-		return fret;
 
 	int ret = ((typeof (sh_security_context_to_sid_core) *)security_context_to_sid_core_fn)(state, scontext, scontext_len, sid, def_sid, gfp_flags, force);
-	return ret;
+	return fret ? fret : ret;
 }
 #else
 static __nocfi int sh_security_context_to_sid_core(const char *scontext, u32 scontext_len, u32 *sid, u32 def_sid, gfp_t gfp_flags, int force)
 {
 	int fret = should_ret_einval(scontext, scontext_len);
-	if (fret)
-		return fret;
 
 	int ret = ((typeof (sh_security_context_to_sid_core) *)security_context_to_sid_core_fn)(scontext, scontext_len, sid, def_sid, gfp_flags, force);
-	return ret;
+	return fret ? fret : ret;
 }
 #endif
 
@@ -317,36 +316,30 @@ static __nocfi int sh_security_context_to_sid_core(const char *scontext, u32 sco
 __overloaded static int sh_security_context_to_sstate(SECURITY_CONTEXT_TO_SID_sstate)
 {
 	int fret = should_ret_einval(scontext, scontext_len);
-	if (fret)
-		return fret;
 
 	assume(!!&security_context_to_sid);
 	int ret = ((typeof(sh_security_context_to_sstate) *)(void *)security_context_to_sid)(state, scontext, scontext_len, sid, gfp);
-	return ret;
+	return fret ? fret : ret;
 }
 
 #define SECURITY_CONTEXT_TO_SID_gfp	const char *scontext, u32 scontext_len, u32 *sid, gfp_t gfp
 __overloaded static int sh_security_context_to_sid_gfp(SECURITY_CONTEXT_TO_SID_gfp)
 {
 	int fret = should_ret_einval(scontext, scontext_len);
-	if (fret)
-		return fret;
 
 	assume(!!&security_context_to_sid);
 	int ret = ((typeof(sh_security_context_to_sid_gfp) *)(void *)security_context_to_sid)(scontext, scontext_len, sid, gfp);
-	return ret;
+	return fret ? fret : ret;
 }
 
 #define SECURITY_CONTEXT_TO_SID_legacy	const char *scontext, u32 scontext_len, u32 *sid
 __overloaded static int sh_security_context_to_sid_legacy(SECURITY_CONTEXT_TO_SID_legacy)
 {
 	int fret = should_ret_einval(scontext, scontext_len);
-	if (fret)
-		return fret;
 
 	assume(!!&security_context_to_sid);
 	int ret = ((typeof(sh_security_context_to_sid_legacy) *)(void *)security_context_to_sid)(scontext, scontext_len, sid);
-	return ret;
+	return fret ? fret : ret;
 }
 
 #define sh_security_context_to_sid_overloaded _Generic(					\
