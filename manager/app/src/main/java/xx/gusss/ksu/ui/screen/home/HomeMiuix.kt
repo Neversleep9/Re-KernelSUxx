@@ -950,31 +950,31 @@ private fun InfoCard(
                     )
                     InfoCell(
                         Modifier.weight(1f),
-                        MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
-                        stringResource(R.string.home_kernel),
-                        systemInfo.kernelVersion,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    InfoCell(
-                        Modifier.weight(1f),
                         MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
                         stringResource(R.string.home_device_model),
                         systemInfo.deviceModel,
                     )
+                }
+                InfoCell(
+                    Modifier.fillMaxWidth(),
+                    MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                    stringResource(R.string.home_kernel),
+                    systemInfo.kernelVersion,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InfoCell(
                         Modifier.weight(1f),
                         MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
                         stringResource(R.string.home_selinux_status),
                         selinuxDisplay,
                     )
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_seccomp_status),
+                        seccompDisplay,
+                    )
                 }
-                InfoCell(
-                    Modifier.fillMaxWidth(),
-                    MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
-                    stringResource(R.string.home_seccomp_status),
-                    seccompDisplay,
-                )
                 InfoCell(
                     Modifier.fillMaxWidth(),
                     MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
