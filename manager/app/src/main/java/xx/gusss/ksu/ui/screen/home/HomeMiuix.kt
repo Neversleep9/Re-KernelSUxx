@@ -243,18 +243,22 @@ fun HomePagerMiuix(
                         if (summary != null) {
                             SummaryCards(summary = summary, actions = actions, aurora = aurora)
                         }
-                        if (aurora) {
+                        if (aurora && !state.simpleMode) {
                             LiveSystemPanel()
                         }
                         InfoCard(
                             systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
                             aurora = aurora,
+                            simpleMode = state.simpleMode,
+                            showIcons = state.homeCardIcons,
                         )
-                        SupportLinks(
-                            onOpenUrl = actions.onOpenUrl,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (!state.simpleMode) {
+                            SupportLinks(
+                                onOpenUrl = actions.onOpenUrl,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         Spacer(
                             Modifier.height(
                                 bottomInnerPadding
@@ -846,6 +850,8 @@ private fun InfoCard(
     systemInfo: SystemInfo,
     modifier: Modifier = Modifier,
     aurora: Boolean = false,
+    simpleMode: Boolean = false,
+    showIcons: Boolean = true,
 ) {
     @Composable
     fun InfoText(
@@ -860,14 +866,16 @@ private fun InfoCard(
                 .padding(bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .size(24.dp),
-                tint = colorScheme.onSurface,
-            )
+            if (showIcons) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(24.dp),
+                    tint = colorScheme.onSurface,
+                )
+            }
             Column {
                 Text(
                     text = title,
@@ -915,13 +923,15 @@ private fun InfoCard(
                     .background(colorScheme.surfaceContainer)
                     .padding(12.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(20.dp),
-                    tint = colorScheme.primary,
-                )
-                Spacer(Modifier.height(6.dp))
+                if (showIcons) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        modifier = Modifier.size(20.dp),
+                        tint = colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 Text(
                     text = title,
                     fontSize = 12.sp,
@@ -974,6 +984,40 @@ private fun InfoCard(
                         stringResource(R.string.home_seccomp_status),
                         seccompDisplay,
                     )
+                }
+                if (!simpleMode) {
+                    val extras = buildList {
+                        if (systemInfo.androidVersion.isNotEmpty()) {
+                            add(stringResource(R.string.home_android_version) to systemInfo.androidVersion)
+                        }
+                        if (systemInfo.hookType.isNotEmpty()) {
+                            add(stringResource(R.string.home_hook_type) to systemInfo.hookType)
+                        }
+                        if (systemInfo.zygisk.isNotEmpty()) {
+                            add(stringResource(R.string.home_zygisk) to systemInfo.zygisk)
+                        }
+                        if (systemInfo.metamodule.isNotEmpty()) {
+                            add(stringResource(R.string.home_metamodule) to systemInfo.metamodule)
+                        }
+                        if (systemInfo.susfs.isNotEmpty()) {
+                            add(stringResource(R.string.home_susfs) to systemInfo.susfs)
+                        }
+                    }
+                    extras.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach { (title, content) ->
+                                InfoCell(
+                                    Modifier.weight(1f),
+                                    MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                                    title,
+                                    content,
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
                 InfoCell(
                     Modifier.fillMaxWidth(),
@@ -1030,8 +1074,36 @@ private fun InfoCard(
                     icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
                     title = stringResource(R.string.home_seccomp_status),
                     content = seccompDisplay,
-                    bottomPadding = 0.dp,
+                    bottomPadding = if (simpleMode) 0.dp else 12.dp,
                 )
+                if (!simpleMode) {
+                    val extras = buildList {
+                        if (systemInfo.androidVersion.isNotEmpty()) {
+                            add(stringResource(R.string.home_android_version) to systemInfo.androidVersion)
+                        }
+                        if (systemInfo.hookType.isNotEmpty()) {
+                            add(stringResource(R.string.home_hook_type) to systemInfo.hookType)
+                        }
+                        if (systemInfo.zygisk.isNotEmpty()) {
+                            add(stringResource(R.string.home_zygisk) to systemInfo.zygisk)
+                        }
+                        if (systemInfo.metamodule.isNotEmpty()) {
+                            add(stringResource(R.string.home_metamodule) to systemInfo.metamodule)
+                        }
+                        if (systemInfo.susfs.isNotEmpty()) {
+                            add(stringResource(R.string.home_susfs) to systemInfo.susfs)
+                        }
+                    }
+                    extras.forEachIndexed { index, (title, content) ->
+                        HomeInsetDivider()
+                        InfoText(
+                            icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                            title = title,
+                            content = content,
+                            bottomPadding = if (index == extras.lastIndex) 0.dp else 12.dp,
+                        )
+                    }
+                }
             }
         }
     }

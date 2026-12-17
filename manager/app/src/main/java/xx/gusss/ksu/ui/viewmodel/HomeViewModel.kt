@@ -23,6 +23,7 @@ import xx.gusss.ksu.ui.screen.home.getManagerVersion
 import xx.gusss.ksu.ui.util.BootStageStatus
 import xx.gusss.ksu.ui.util.checkBootStages
 import xx.gusss.ksu.ui.util.checkNewVersion
+import xx.gusss.ksu.ui.util.getRootShell
 import xx.gusss.ksu.ui.util.getSELinuxStatusRaw
 import xx.gusss.ksu.ui.util.isLastSuccessfulBoot
 import xx.gusss.ksu.ui.util.module.LatestVersionInfo
@@ -38,7 +39,7 @@ class HomeViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val baseState = withContext(Dispatchers.IO) { buildState() }
+            val baseState = withContext(Dispatchers.IO) { buildState(probeRuntime = true) }
             _uiState.update { baseState }
             if (baseState.checkUpdateEnabled) {
                 val latestVersionInfo = withContext(Dispatchers.IO) { checkNewVersion() }
@@ -47,7 +48,34 @@ class HomeViewModel(
         }
     }
 
-    private fun buildState(): HomeUiState {
+    /**
+     * Best-effort runtime detection for the extra home rows. One root
+     * shell round-trip; every value stays empty when not detected so
+     * the rows simply do not appear.
+     */
+    private fun probeRuntimeInfo(): Map<String, String> {
+        if (!rootAvailable()) return emptyMap()
+        val script = """
+            for m in zygisksu zygisknext rezygisk neozygisk; do
+              if [ -d /data/adb/modules/${'$'}m ]; then echo "zygisk=${'$'}m"; break; fi
+            done
+            meta=${'$'}(readlink /data/adb/metamodule 2>/dev/null)
+            [ -n "${'$'}meta" ] && echo "metamodule=${'$'}(basename "${'$'}meta")"
+            for d in /data/adb/modules/*susfs* /data/adb/modules/*SUSFS*; do
+              if [ -d "${'$'}d" ]; then echo "susfs=${'$'}(basename "${'$'}d")"; break; fi
+            done
+        """.trimIndent()
+        return runCatching {
+            val out = ArrayList<String>()
+            getRootShell().newJob().add(script).to(out, null).exec()
+            out.mapNotNull { line ->
+                val idx = line.indexOf('=')
+                if (idx <= 0) null else line.substring(0, idx) to line.substring(idx + 1).trim()
+            }.toMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun buildState(probeRuntime: Boolean = false): HomeUiState {
         val kernelVersion = getKernelVersion()
         val isManager = Natives.isManager
         val ksuVersion = if (isManager) Natives.version else null
@@ -56,6 +84,7 @@ class HomeViewModel(
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
         val isRootAvailable = rootAvailable()
         val managerVersion = getManagerVersion(ksuApp)
+        val runtime = if (probeRuntime && isManager) probeRuntimeInfo() else emptyMap()
 
         return HomeUiState(
             kernelVersion = kernelVersion,
@@ -86,7 +115,18 @@ class HomeViewModel(
                 seccompStatus = runCatching {
                     Os.prctl(21 /* PR_GET_SECCOMP */, 0, 0, 0, 0)
                 }.getOrDefault(-1),
+                androidVersion = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                hookType = when (lkmMode) {
+                    true -> "LKM"
+                    false -> "Built-in"
+                    null -> ""
+                },
+                zygisk = runtime["zygisk"].orEmpty(),
+                metamodule = runtime["metamodule"].orEmpty(),
+                susfs = runtime["susfs"].orEmpty(),
             ),
+            simpleMode = settingsRepo.simpleMode,
+            homeCardIcons = settingsRepo.homeCardIcons,
         )
     }
 }

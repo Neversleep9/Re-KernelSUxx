@@ -27,6 +27,8 @@ data class HomeUiState(
     val systemInfo: SystemInfo,
     val bootStageStatus: BootStageStatus = BootStageStatus.Successful,
     val showKsudWarning: Boolean = false,
+    val simpleMode: Boolean = false,
+    val homeCardIcons: Boolean = true,
 ) {
     val isSELinuxPermissive: Boolean
         get() = systemInfo.selinuxStatus == "Permissive"
