@@ -1,6 +1,10 @@
 package xx.gusss.ksu.ui.screen.settings
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +32,17 @@ fun SettingPager(
 ) {
     val viewModel = viewModel<SettingsViewModel>()
     val activity = LocalContext.current as? Activity
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
+    pendingCropUri?.let { uri ->
+        BackgroundCropDialog(
+            uri = uri,
+            onDismiss = { pendingCropUri = null },
+            onApply = { focalX, focalY ->
+                pendingCropUri = null
+                viewModel.importCustomBackground(uri, focalX, focalY)
+            }
+        )
+    }
     val settingsUiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Red update badges reuse the existing update-check state: the Home
     // manager check and the module update info synced in MainActivity.
@@ -82,7 +97,7 @@ fun SettingPager(
         onSetAutoJailbreak = viewModel::setAutoJailbreak,
         onSetUseSoftReboot = viewModel::setUseSoftReboot,
         onOpenAbout = { navigator.push(Route.About) },
-        onImportCustomBackground = viewModel::importCustomBackground,
+        onImportCustomBackground = { uri -> pendingCropUri = uri },
         onRemoveCustomBackground = viewModel::removeCustomBackground,
         onSetCustomBackgroundBlur = viewModel::setCustomBackgroundBlur,
         onSetCustomBackgroundDim = viewModel::setCustomBackgroundDim,

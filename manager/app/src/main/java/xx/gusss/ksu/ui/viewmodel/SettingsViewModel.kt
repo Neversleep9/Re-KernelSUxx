@@ -417,11 +417,11 @@ class SettingsViewModel(
         }
     }
 
-    fun importCustomBackground(uri: Uri) {
+    fun importCustomBackground(uri: Uri, focalX: Float = 0.5f, focalY: Float = 0.5f) {
         viewModelScope.launch {
             val firstImport = repo.customBackgroundVersion == 0L
             val accent = withContext(Dispatchers.IO) {
-                if (CustomBackground.importImage(ksuApp, uri)) {
+                if (CustomBackground.importImage(ksuApp, uri, focalX, focalY)) {
                     CustomBackground.extractAccentColor(ksuApp)
                 } else {
                     null
