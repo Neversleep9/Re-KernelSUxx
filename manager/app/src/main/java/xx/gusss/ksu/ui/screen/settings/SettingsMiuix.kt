@@ -1,6 +1,7 @@
 package xx.gusss.ksu.ui.screen.settings
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -94,9 +95,11 @@ fun SettingPagerMiuix(
     bottomInnerPadding: Dp,
     aurora: Boolean = false,
 ) {
-    // Aurora category filter; null shows every existing entry as before.
+    // Aurora root shows only the banner and category cards; entries
+    // appear after a category is opened. Null means the root page.
     var auroraCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    fun showCategory(category: String) = !aurora || auroraCategory == null || auroraCategory == category
+    fun showCategory(category: String) = !aurora || auroraCategory == category
+    BackHandler(enabled = aurora && auroraCategory != null) { auroraCategory = null }
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
