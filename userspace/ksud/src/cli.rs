@@ -150,6 +150,12 @@ enum Commands {
         command: Kernel,
     },
 
+    /// Manage persistent umount entries (re-applied at boot, applied live)
+    UmountConfig {
+        #[command(subcommand)]
+        command: UmountConfigOp,
+    },
+
     /// Resetprop - Magisk-compatible system property tool
     #[command(disable_help_flag = true)]
     Resetprop {
@@ -559,6 +565,29 @@ enum UmountOp {
     },
     /// Wipe all entries from umount list
     Wipe,
+    /// List all entries in the kernel umount list (JSON array of paths)
+    List,
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum UmountConfigOp {
+    /// Add a persistent umount entry and apply it now
+    Add {
+        /// mount point path
+        mnt: String,
+        /// umount flags (default: 0, MNT_DETACH: 2)
+        #[arg(short, long, default_value = "0")]
+        flags: u32,
+    },
+    /// Delete a persistent umount entry and remove it now
+    Del {
+        /// mount point path
+        mnt: String,
+    },
+    /// Clear all persistent umount entries and remove them now
+    Clear,
+    /// List all persistent umount entries (JSON)
+    List,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -907,11 +936,22 @@ pub fn run() -> Result<()> {
                 UmountOp::Add { mnt, flags } => ksucalls::umount_list_add(&mnt, flags),
                 UmountOp::Del { mnt } => ksucalls::umount_list_del(&mnt),
                 UmountOp::Wipe => ksucalls::umount_list_wipe(),
+                UmountOp::List => {
+                    let list = ksucalls::umount_list_list()?;
+                    println!("{}", serde_json::to_string(&list)?);
+                    Ok(())
+                }
             },
             Kernel::NotifyModuleMounted => {
                 ksucalls::report_module_mounted();
                 Ok(())
             }
+        },
+        Commands::UmountConfig { command } => match command {
+            UmountConfigOp::Add { mnt, flags } => crate::umount_config::add_umount(&mnt, flags),
+            UmountConfigOp::Del { mnt } => crate::umount_config::del_umount(&mnt),
+            UmountConfigOp::Clear => crate::umount_config::clear_umount(),
+            UmountConfigOp::List => crate::umount_config::list_umount(),
         },
         Commands::Susfs { command } => crate::susfs::run(command),
         Commands::BootHide { command } => crate::boot_hide::run(&command),
