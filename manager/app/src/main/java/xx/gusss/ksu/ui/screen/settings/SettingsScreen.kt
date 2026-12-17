@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +27,7 @@ fun SettingPager(
     isCurrentPage: Boolean = true,
 ) {
     val viewModel = viewModel<SettingsViewModel>()
+    val activity = LocalContext.current as? Activity
     val settingsUiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Red update badges reuse the existing update-check state: the Home
     // manager check and the module update info synced in MainActivity.
@@ -84,7 +87,14 @@ fun SettingPager(
         onSetCustomBackgroundBlur = viewModel::setCustomBackgroundBlur,
         onSetCustomBackgroundDim = viewModel::setCustomBackgroundDim,
         onSetCustomBackgroundGlassOpacity = viewModel::setCustomBackgroundGlassOpacity,
-        onSetAppLanguage = viewModel::setAppLanguage,
+        onSetAppLanguage = { tag ->
+            if (tag != uiState.appLanguage) {
+                viewModel.setAppLanguage(tag)
+                // Strings resolve from the wrapped base context, so the
+                // activity must restart to pick the new language up.
+                activity?.recreate()
+            }
+        },
         onSetAlternateIcon = viewModel::setAlternateIcon,
         onSetSimpleMode = viewModel::setSimpleMode,
         onSetHomeCardIcons = viewModel::setHomeCardIcons,
