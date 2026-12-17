@@ -249,6 +249,7 @@ fun HomePagerMiuix(
                         InfoCard(
                             systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
+                            aurora = aurora,
                         )
                         SupportLinks(
                             onOpenUrl = actions.onOpenUrl,
@@ -537,57 +538,85 @@ private fun SummaryCard(
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Tilt,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
+        if (aurora) {
+            // Compact horizontal stat card: icon left, label and count
+            // right, no empty space under the number.
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(22.dp),
+                        tint = colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        color = colorScheme.onSurface.copy(alpha = 0.85f),
+                    )
+                    Text(
+                        text = count.toString(),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                    )
+                }
                 Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    modifier = Modifier.size(24.dp),
-                    tint = colorScheme.primary,
+                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = colorScheme.onSurface.copy(alpha = 0.7f),
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = label,
-                fontSize = 15.sp,
-                color = colorScheme.onSurfaceVariantSummary,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (aurora) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colorScheme.primaryContainer)
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = count.toString(),
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.onPrimaryContainer,
-                        )
-                    }
-                } else {
+        } else {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        modifier = Modifier.size(24.dp),
+                        tint = colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = label,
+                    fontSize = 15.sp,
+                    color = colorScheme.onSurfaceVariantSummary,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = count.toString(),
                         fontSize = 30.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colorScheme.onSurface,
                     )
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = colorScheme.onSurfaceVariantSummary,
+                    )
                 }
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = colorScheme.onSurfaceVariantSummary,
-                )
             }
         }
     }
@@ -647,21 +676,14 @@ private fun LiveSystemPanel() {
                     fraction = null,
                 )
             }
-            if (state.cpuHistoryMhz.size >= 2 || state.memoryHistoryPercent.size >= 2) {
+            if (state.cpuHistoryMhz.size >= 2) {
                 Spacer(Modifier.height(12.dp))
-                LiveSparkline(
-                    cpuHistoryMhz = state.cpuHistoryMhz,
-                    memoryHistoryPercent = state.memoryHistoryPercent,
-                )
+                LiveSparkline(cpuHistoryMhz = state.cpuHistoryMhz)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     LiveLegendDot(
                         color = colorScheme.primary,
                         label = stringResource(R.string.home_live_cpu),
-                    )
-                    LiveLegendDot(
-                        color = Color(0xFF30D158),
-                        label = stringResource(R.string.home_live_memory),
                     )
                 }
             }
@@ -669,14 +691,12 @@ private fun LiveSystemPanel() {
     }
 }
 
-/** CPU frequency and memory history as two gradient lines over a glass tile. */
+/** CPU frequency history as a gradient line over a glass tile. Memory stays a tile value only; its near-constant line added no signal. */
 @Composable
 private fun LiveSparkline(
     cpuHistoryMhz: List<Float>,
-    memoryHistoryPercent: List<Float>,
 ) {
     val cpuColor = colorScheme.primary
-    val memoryColor = Color(0xFF30D158)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -720,13 +740,6 @@ private fun LiveSparkline(
                 ((cpuHistoryMhz.last() / cpuMax).coerceIn(0f, 1f) * size.height)
             drawCircle(color = cpuColor, radius = 4f, center = Offset(size.width, lastY))
         }
-        linePath(memoryHistoryPercent, 100f)?.let { path ->
-            drawPath(
-                path = path,
-                color = memoryColor,
-                style = Stroke(width = 2.5f, cap = StrokeCap.Round),
-            )
-        }
     }
 }
 
@@ -761,7 +774,7 @@ private fun LiveTile(
             .background(colorScheme.surfaceContainer)
             .padding(12.dp),
     ) {
-        Text(text = label, fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
+        Text(text = label, fontSize = 13.sp, color = colorScheme.onSurface.copy(alpha = 0.85f))
         Spacer(Modifier.height(2.dp))
         Text(
             text = value,
@@ -832,6 +845,7 @@ private fun SupportLinks(
 private fun InfoCard(
     systemInfo: SystemInfo,
     modifier: Modifier = Modifier,
+    aurora: Boolean = false,
 ) {
     @Composable
     fun InfoText(
@@ -883,6 +897,96 @@ private fun InfoCard(
         1 -> stringResource(R.string.seccomp_status_strict)
         2 -> stringResource(R.string.seccomp_status_filter)
         else -> stringResource(R.string.seccomp_status_unknown)
+    }
+
+    if (aurora) {
+        // Compact two-column info grid; fingerprint spans full width
+        // because its value never fits half a row.
+        @Composable
+        fun InfoCell(
+            cellModifier: Modifier,
+            icon: ImageVector,
+            title: String,
+            content: String,
+        ) {
+            Column(
+                modifier = cellModifier
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colorScheme.surfaceContainer)
+                    .padding(12.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    modifier = Modifier.size(20.dp),
+                    tint = colorScheme.primary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = title,
+                    fontSize = 12.sp,
+                    color = colorScheme.onSurface.copy(alpha = 0.85f),
+                )
+                Text(
+                    text = content,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+        Card(modifier = modifier) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_manager_version),
+                        systemInfo.managerVersion,
+                    )
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_kernel),
+                        systemInfo.kernelVersion,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_device_model),
+                        systemInfo.deviceModel,
+                    )
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_selinux_status),
+                        selinuxDisplay,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    InfoCell(
+                        Modifier.weight(1f),
+                        MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
+                        stringResource(R.string.home_seccomp_status),
+                        seccompDisplay,
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+                InfoCell(
+                    Modifier.fillMaxWidth(),
+                    MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
+                    stringResource(R.string.home_fingerprint),
+                    systemInfo.fingerprint,
+                )
+            }
+        }
+        return
     }
 
     Column(
