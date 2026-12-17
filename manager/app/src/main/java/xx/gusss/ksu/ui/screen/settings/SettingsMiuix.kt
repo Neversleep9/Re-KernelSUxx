@@ -1,6 +1,14 @@
 package xx.gusss.ksu.ui.screen.settings
 
+import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -79,7 +87,11 @@ fun SettingPagerMiuix(
     uiState: SettingsUiState,
     actions: SettingsScreenActions,
     bottomInnerPadding: Dp,
+    aurora: Boolean = false,
 ) {
+    // Aurora category filter; null shows every existing entry as before.
+    var auroraCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    fun showCategory(category: String) = !aurora || auroraCategory == null || auroraCategory == category
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -118,6 +130,13 @@ fun SettingPagerMiuix(
                 overscrollEffect = null,
             ) {
                 item {
+                    if (aurora) {
+                        AuroraSettingsHeader(
+                            selected = auroraCategory,
+                            onSelect = { auroraCategory = if (auroraCategory == it) null else it },
+                        )
+                    }
+                    if (showCategory("modules")) {
                     Card(
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -160,6 +179,8 @@ fun SettingPagerMiuix(
                         }
                     }
 
+                    }
+                    if (showCategory("appearance")) {
                     Card(
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -169,8 +190,8 @@ fun SettingPagerMiuix(
                             backdrop = LocalPageBackdrop.current,
                             title = stringResource(id = R.string.settings_ui_mode),
                             summary = stringResource(id = R.string.settings_ui_mode_summary),
-                            items = UiMode.entries.map { it.name },
-                            selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
+                            items = listOf(UiMode.Miuix.name, UiMode.Material.name, stringResource(id = R.string.settings_ui_mode_aurora)),
+                            selectedIndex = UiMode.fromValue(uiState.uiMode).ordinal,
                             onSelectedIndexChange = actions.onSetUiModeIndex
                         )
                         InsetDivider()
@@ -304,6 +325,8 @@ fun SettingPagerMiuix(
                         }
                     }
 
+                    }
+                    if (showCategory("security")) {
                     KsuIsValid {
                         Card(
                             modifier = Modifier
@@ -319,7 +342,9 @@ fun SettingPagerMiuix(
                         }
                     }
 
+                    }
                     KsuIsValid {
+                        if (showCategory("security")) {
                         Card(
                             modifier = Modifier
                                 .padding(top = 12.dp)
@@ -489,6 +514,8 @@ fun SettingPagerMiuix(
                             )
                         }
 
+                        }
+                        if (showCategory("modules")) {
                         Card(
                             modifier = Modifier
                                 .padding(top = 12.dp)
@@ -518,8 +545,10 @@ fun SettingPagerMiuix(
                                 onCheckedChange = actions.onSetAutoJailbreak
                             )
                         }
+                        }
                     }
 
+                    if (showCategory("backup")) {
                     if (uiState.isLkmMode || uiState.isLateLoadMode) {
                         Card(
                             modifier = Modifier
@@ -560,11 +589,111 @@ fun SettingPagerMiuix(
                             onClick = actions.onOpenAbout,
                         )
                     }
+                    }
                     Spacer(Modifier.height(bottomInnerPadding))
                 }
             }
         }
     }
+}
+
+/** Aurora banner and two-column category cards over the existing entries. */
+@Composable
+private fun AuroraSettingsHeader(
+    selected: String?,
+    onSelect: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colorScheme.primaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_ui_mode_aurora),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = listOf(Build.MANUFACTURER, Build.MODEL)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" "),
+                fontSize = 15.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    val categories = listOf(
+        Triple("appearance", R.string.settings_category_appearance, R.string.settings_category_appearance_summary),
+        Triple("security", R.string.settings_category_security, R.string.settings_category_security_summary),
+        Triple("modules", R.string.settings_category_modules, R.string.settings_category_modules_summary),
+        Triple("backup", R.string.settings_category_backup, R.string.settings_category_backup_summary),
+    )
+    categories.chunked(2).forEach { row ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            row.forEach { (key, titleRes, summaryRes) ->
+                Card(
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(key) },
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (selected == key) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(Color(0xFF30D158))
+                                )
+                                Spacer(Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = stringResource(titleRes),
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(summaryRes),
+                            fontSize = 13.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    Text(
+        text = stringResource(R.string.settings_category_hint),
+        fontSize = 13.sp,
+        color = colorScheme.onSurfaceVariantSummary,
+        modifier = Modifier.padding(horizontal = 4.dp),
+    )
 }
 
 /** Indented hairline between rows of an inset grouped card. */

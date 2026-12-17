@@ -106,6 +106,7 @@ fun HomePagerMiuix(
     actions: HomeActions,
     bottomInnerPadding: Dp,
     summary: HomeSummary? = null,
+    aurora: Boolean = false,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
@@ -228,12 +229,16 @@ fun HomePagerMiuix(
                         StatusCard(
                             state = state,
                             actions = actions,
+                            aurora = aurora,
                         )
                         // Concept summary cards sit right under the Working
                         // card: status and warnings keep priority at the
                         // top, counts follow before the info card.
                         if (summary != null) {
-                            SummaryCards(summary = summary, actions = actions)
+                            SummaryCards(summary = summary, actions = actions, aurora = aurora)
+                        }
+                        if (aurora) {
+                            LiveSystemPanel()
                         }
                         InfoCard(
                             systemInfo = state.systemInfo,
@@ -314,6 +319,7 @@ private fun TopBar(
 private fun StatusCard(
     state: HomeUiState,
     actions: HomeActions,
+    aurora: Boolean = false,
 ) {
     val ksuActive = state.ksuVersion != null
     val notInstalled = !ksuActive && state.kernelVersion.isGKI()
@@ -392,12 +398,12 @@ private fun StatusCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(if (aurora) 24.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
+                    .size(if (aurora) 80.dp else 72.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         if (ksuActive) colorScheme.primaryContainer
@@ -430,7 +436,7 @@ private fun StatusCard(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = statusTitle,
-                        fontSize = 24.sp,
+                        fontSize = if (aurora) 28.sp else 24.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -485,6 +491,7 @@ private fun StatusCard(
 private fun SummaryCards(
     summary: HomeSummary,
     actions: HomeActions,
+    aurora: Boolean = false,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -496,6 +503,7 @@ private fun SummaryCards(
             label = stringResource(R.string.superuser),
             count = summary.superuserCount,
             onClick = actions.onSuperuserClick,
+            aurora = aurora,
         )
         SummaryCard(
             modifier = Modifier.weight(1f),
@@ -503,6 +511,7 @@ private fun SummaryCards(
             label = stringResource(R.string.home_summary_modules),
             count = summary.moduleCount,
             onClick = actions.onModulesClick,
+            aurora = aurora,
         )
     }
 }
@@ -514,6 +523,7 @@ private fun SummaryCard(
     label: String,
     count: Int,
     onClick: () -> Unit,
+    aurora: Boolean = false,
 ) {
     Card(
         modifier = modifier,
@@ -543,18 +553,133 @@ private fun SummaryCard(
                 color = colorScheme.onSurfaceVariantSummary,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = count.toString(),
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurface,
-                )
+                if (aurora) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colorScheme.primaryContainer)
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = count.toString(),
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.onPrimaryContainer,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = count.toString(),
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 Icon(
                     imageVector = MiuixIcons.Symbol.ChevronForward.toImageVector(),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                     tint = colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveSystemPanel() {
+    val info = rememberLiveSystemInfo()
+    val unavailable = stringResource(R.string.home_live_unavailable)
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF30D158))
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.home_live_system),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colorScheme.onSurface,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LiveTile(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.home_live_memory),
+                    value = info.memoryUsedPercent?.let { "$it%" } ?: unavailable,
+                    fraction = info.memoryUsedPercent?.let { it / 100f },
+                )
+                LiveTile(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.home_live_battery),
+                    value = info.batteryPercent?.let { "$it%" } ?: unavailable,
+                    fraction = info.batteryPercent?.let { it / 100f },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LiveTile(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.home_live_cpu),
+                    value = info.cpuFreqMhz?.let {
+                        if (it >= 1000) "%.2f GHz".format(it / 1000f) else "$it MHz"
+                    } ?: unavailable,
+                    fraction = null,
+                )
+                LiveTile(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.home_live_cpu_temp),
+                    value = info.cpuTempCelsius?.let { "%.1f \u00B0C".format(it) } ?: unavailable,
+                    fraction = null,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveTile(
+    modifier: Modifier,
+    label: String,
+    value: String,
+    fraction: Float?,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(colorScheme.surfaceContainer)
+            .padding(12.dp),
+    ) {
+        Text(text = label, fontSize = 13.sp, color = colorScheme.onSurfaceVariantSummary)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.onSurface,
+        )
+        if (fraction != null) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(colorScheme.outline.copy(alpha = 0.25f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colorScheme.primary),
                 )
             }
         }

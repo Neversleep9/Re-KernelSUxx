@@ -73,10 +73,11 @@ fun HomePager(
         onPauseOrDispose { }
     }
 
-    // Glass summary cards only exist over a custom background; without one
-    // Home is unchanged. Counts come from the same sources as the nav
-    // badges: kernel allowlist for Superuser, installed modules list.
+    // Summary cards show over a custom background, and always in Aurora.
+    // Counts come from the same sources as the nav badges: kernel
+    // allowlist for Superuser, installed modules list.
     val glassBackground = LocalGlassBackground.current
+    val aurora = LocalUiMode.current == UiMode.Aurora
     val mainPagerState = LocalMainPagerState.current
     val fullFeatured = Natives.isFullFeatured()
     val moduleViewModel = viewModel<ModuleViewModel>()
@@ -88,12 +89,12 @@ fun HomePager(
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(0)
     var superuserCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(glassBackground, fullFeatured, grantedUidCount, isCurrentPage) {
-        if (glassBackground && fullFeatured) {
+    LaunchedEffect(glassBackground, aurora, fullFeatured, grantedUidCount, isCurrentPage) {
+        if ((glassBackground || aurora) && fullFeatured) {
             superuserCount = withContext(Dispatchers.IO) { getSuperuserCount() }
         }
     }
-    val summary = if (glassBackground && fullFeatured) {
+    val summary = if ((glassBackground || aurora) && fullFeatured) {
         HomeSummary(
             superuserCount = superuserCount,
             moduleCount = moduleUiState.modules.size,
@@ -134,6 +135,14 @@ fun HomePager(
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,
             summary = summary,
+        )
+
+        UiMode.Aurora -> HomePagerMiuix(
+            state = uiState,
+            actions = actions,
+            bottomInnerPadding = bottomInnerPadding,
+            summary = summary,
+            aurora = true,
         )
 
         UiMode.Material -> HomePagerMaterial(
