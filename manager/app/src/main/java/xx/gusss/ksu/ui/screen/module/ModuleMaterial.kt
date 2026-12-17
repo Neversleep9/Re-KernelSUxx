@@ -743,6 +743,7 @@ private fun ModuleItem(
     val hasDescription = module.description.isNotBlank()
     val maxLinesLimit = LocalModuleDescriptionMaxLines.current
     var expanded by rememberSaveable(module.id) { mutableStateOf(false) }
+    var showMore by rememberSaveable(module.id) { mutableStateOf(false) }
     var descriptionCanExpand by rememberSaveable(module.id) { mutableStateOf(true) }
     val canOpenWebUi = module.hasWebUi && !module.remove && module.enabled
     val cardInteractionSource = remember { MutableInteractionSource() }
@@ -848,6 +849,32 @@ private fun ModuleItem(
                     onCanExpandChange = { descriptionCanExpand = it }
                 )
             }
+
+            if (showMore) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    moduleDetailLines(
+                        module,
+                        stringResource(id = R.string.module_value_yes),
+                        stringResource(id = R.string.module_value_no)
+                    ).forEach { (label, value) ->
+                        Text(
+                            text = "${stringResource(id = label)}: $value",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(id = if (showMore) R.string.module_show_less else R.string.module_show_more),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .clickable { showMore = !showMore }
+                    .padding(vertical = 6.dp)
+            )
 
             Row(modifier = Modifier.padding(vertical = 4.dp)) {
                 if (module.metamodule) {
