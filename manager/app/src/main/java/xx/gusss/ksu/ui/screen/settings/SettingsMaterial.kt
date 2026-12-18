@@ -523,7 +523,7 @@ fun SettingPagerMaterial(
                 SegmentedColumn(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
                     insetGrouped = true,
-                    content = listOf {
+                    content = listOf({
                         SegmentedListItem(
                             onClick = actions.onOpenProfileTemplate,
                             headlineContent = { Text(profileTemplate) },
@@ -554,7 +554,7 @@ fun SettingPagerMaterial(
                                 )
                             }
                         )
-                    }
+                    })
                 )
             }
 
