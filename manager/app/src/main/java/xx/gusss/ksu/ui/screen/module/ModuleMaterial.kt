@@ -53,6 +53,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
@@ -249,6 +250,7 @@ fun ModulePagerMaterial(
     }
 
     val scope = rememberCoroutineScope()
+    val onExportModuleClicked = rememberModuleExportLauncher(uiState.modules, actions.onExportModule)
     val snackbarJob = remember { mutableStateOf<Job?>(null) }
     ObserveAsEvents(moduleEvent) { event ->
         when (event) {
@@ -371,6 +373,7 @@ fun ModulePagerMaterial(
                         updateInfoMap = uiState.updateInfo,
                         actions = actions,
                         onModuleAddShortcut = { module, type -> onModuleAddShortcut(module, type) },
+                        onExportModule = onExportModuleClicked,
                         closeSearch = closeSearch,
                     )
                 }
@@ -484,6 +487,7 @@ fun ModulePagerMaterial(
                 updateInfoMap = uiState.updateInfo,
                 actions = actions,
                 onModuleAddShortcut = { module, type -> onModuleAddShortcut(module, type) },
+                onExportModule = onExportModuleClicked,
             )
             searchAppBar.FloatingPill(
                 Modifier
@@ -523,6 +527,7 @@ private fun ModuleList(
     updateInfoMap: Map<String, ModuleUpdateInfo>,
     actions: ModuleActions,
     onModuleAddShortcut: (Module, ShortcutType) -> Unit,
+    onExportModule: (Module) -> Unit,
     closeSearch: () -> Unit = {},
 ) {
     val loadingDialog = rememberLoadingDialog()
@@ -567,6 +572,7 @@ private fun ModuleList(
                     }
                 },
                 onExecuteAction = { actions.onExecuteModuleAction(module) },
+                onExport = { onExportModule(module) },
                 closeSearch = closeSearch
             )
         }
@@ -738,6 +744,7 @@ private fun ModuleItem(
     onAddShortcut: (ShortcutType) -> Unit,
     onOpenWebUi: () -> Unit,
     onExecuteAction: () -> Unit,
+    onExport: () -> Unit,
     closeSearch: () -> Unit
 ) {
     val hasDescription = module.description.isNotBlank()
@@ -1009,6 +1016,20 @@ private fun ModuleItem(
                         Spacer(Modifier.width(12.dp))
                     }
                 }
+
+                FilledTonalButton(
+                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                    onClick = onExport,
+                    contentPadding = ButtonDefaults.TextButtonContentPadding
+                ) {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        imageVector = Icons.Outlined.Archive,
+                        contentDescription = stringResource(R.string.export_module_as_zip)
+                    )
+                }
+
+                Spacer(Modifier.width(12.dp))
 
                 FilledTonalButton(
                     modifier = Modifier.defaultMinSize(52.dp, 32.dp),

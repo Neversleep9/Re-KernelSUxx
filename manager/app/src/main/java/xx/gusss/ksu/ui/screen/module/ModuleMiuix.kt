@@ -47,6 +47,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -210,6 +211,7 @@ fun ModulePagerMiuix(
     }
 
     val scope = rememberCoroutineScope()
+    val onExportModuleClicked = rememberModuleExportLauncher(uiState.modules, actions.onExportModule)
     val snackbarJob = remember { mutableStateOf<Job?>(null) }
     ObserveAsEvents(moduleEvent) { event ->
         when (event) {
@@ -474,6 +476,7 @@ fun ModulePagerMiuix(
                         onModuleAddShortcut = { module, type ->
                             onModuleAddShortcut(module, type)
                         },
+                        onExportModule = onExportModuleClicked,
                         contentPadding = contentPadding,
                         listState = listState,
                     )
@@ -504,6 +507,7 @@ fun ModulePagerMiuix(
                     updateInfoMap = uiState.updateInfo,
                     actions = actions,
                     onModuleAddShortcut = ::onModuleAddShortcut,
+                    onExportModule = onExportModuleClicked,
                     contentPadding = searchPadding.withContentPadding(extraTop = 6.dp),
                 )
             }
@@ -665,6 +669,7 @@ private fun ModuleList(
     updateInfoMap: Map<String, ModuleUpdateInfo>,
     actions: ModuleActions,
     onModuleAddShortcut: (Module, ShortcutType) -> Unit,
+    onExportModule: (Module) -> Unit,
     contentPadding: PaddingValues,
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -719,6 +724,9 @@ private fun ModuleList(
                         if (module.hasWebUi) {
                             actions.onOpenWebUi(module)
                         }
+                    },
+                    onExport = {
+                        onExportModule(currentModuleState.value)
                     }
                 )
             }
@@ -739,7 +747,8 @@ fun ModuleItem(
     onUpdate: () -> Unit,
     onExecuteAction: () -> Unit,
     onAddActionShortcut: (ShortcutType) -> Unit,
-    onOpenWebUi: () -> Unit
+    onOpenWebUi: () -> Unit,
+    onExport: () -> Unit
 ) {
     val secondaryContainer = colorScheme.secondaryContainer.copy(alpha = 0.8f)
     val actionIconTint = colorScheme.onSurface.copy(alpha = if (isInDarkTheme()) 0.7f else 0.9f)
@@ -1012,6 +1021,20 @@ fun ModuleItem(
                         )
                     }
                 }
+            }
+            IconButton(
+                modifier = Modifier.padding(end = 8.dp),
+                minHeight = 35.dp,
+                minWidth = 35.dp,
+                onClick = onExport,
+                backgroundColor = secondaryContainer,
+            ) {
+                Icon(
+                    modifier = Modifier.size(20.dp),
+                    imageVector = Icons.Outlined.Archive,
+                    tint = actionIconTint,
+                    contentDescription = stringResource(R.string.export_module_as_zip),
+                )
             }
             IconButton(
                 minHeight = 35.dp,

@@ -502,4 +502,7 @@ Apakah Anda ingin memulihkan profil ini?</string>
     <string name="restore_profiles_failed">Gagal memulihkan profil: %s</string>
     <string name="restore_data_invalid">Tidak ditemukan data cadangan profil yang valid</string>
     <string name="restore_clipboard_invalid">Papan klip tidak berisi data cadangan profil yang valid</string>
+    <string name="export_module_as_zip">Ekspor sebagai ZIP</string>
+    <string name="export_module_success">Modul %s berhasil diekspor</string>
+    <string name="export_module_failed">Gagal mengekspor modul: %s</string>
 </resources>

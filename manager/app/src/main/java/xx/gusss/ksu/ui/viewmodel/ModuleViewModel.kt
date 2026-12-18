@@ -1,5 +1,7 @@
 package xx.gusss.ksu.ui.viewmodel
 
+import android.content.Context
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -42,6 +44,7 @@ import xx.gusss.ksu.ui.screen.module.ModuleEffect
 import xx.gusss.ksu.ui.screen.module.ModuleUiState
 import xx.gusss.ksu.ui.util.PinyinUtil
 import xx.gusss.ksu.ui.util.hasMagisk
+import xx.gusss.ksu.ui.util.module.ModuleExportHelper
 import okhttp3.Request
 import java.text.Collator
 import java.util.Locale
@@ -450,6 +453,27 @@ class ModuleViewModel(
                     res.getString(
                         if (success) R.string.module_undo_uninstall_success else R.string.module_undo_uninstall_failed
                     ).format(module.name)
+                )
+            )
+        }
+    }
+
+    suspend fun exportModule(context: Context, module: Module, targetUri: Uri) {
+        val res = context.resources
+        val result = withContext(Dispatchers.IO) {
+            ModuleExportHelper.exportModule(context, module, targetUri)
+        }
+        if (result.isSuccess) {
+            emitEffect(
+                ModuleEffect.Toast(
+                    res.getString(R.string.export_module_success, module.name)
+                )
+            )
+        } else {
+            val err = result.exceptionOrNull()?.localizedMessage ?: "Unknown error"
+            emitEffect(
+                ModuleEffect.Toast(
+                    res.getString(R.string.export_module_failed, err)
                 )
             )
         }
