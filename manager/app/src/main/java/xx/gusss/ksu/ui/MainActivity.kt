@@ -108,6 +108,8 @@ import xx.gusss.ksu.ui.screen.sulog.SulogScreen
 import xx.gusss.ksu.ui.screen.superuser.SuperUserPager
 import xx.gusss.ksu.ui.screen.template.AppProfileTemplateScreen
 import xx.gusss.ksu.ui.screen.templateeditor.TemplateEditorScreen
+import xx.gusss.ksu.ui.screen.tuning.TuningScreen
+import xx.gusss.ksu.ui.screen.tuning.TuningThermalAppsScreen
 import xx.gusss.ksu.ui.theme.ColorMode
 import xx.gusss.ksu.ui.theme.KernelSUTheme
 import xx.gusss.ksu.ui.theme.LocalColorMode
@@ -324,6 +326,8 @@ class MainActivity : ComponentActivity() {
                                 pushedScreenEntry { GlassSearchRoute(active = navigator.current() == key) { SulogScreen() } }
                             }
                             entry<Route.ColorPalette>(swipeDismiss = swipeDismiss) { pushedScreenEntry { ColorPaletteScreen() } }
+                            entry<Route.Tuning>(swipeDismiss = swipeDismiss) { pushedScreenEntry { TuningScreen() } }
+                            entry<Route.TuningThermalApps>(swipeDismiss = swipeDismiss) { pushedScreenEntry { TuningThermalAppsScreen() } }
                             entry<Route.AppProfileTemplate>(swipeDismiss = swipeDismiss) { pushedScreenEntry { AppProfileTemplateScreen() } }
                             entry<Route.TemplateEditor>(swipeDismiss = swipeDismiss) { key -> pushedScreenEntry { TemplateEditorScreen(key.template, key.readOnly) } }
                             entry<Route.AppProfile>(swipeDismiss = swipeDismiss) { key -> pushedScreenEntry { AppProfileScreen(key.uid) } }

@@ -84,6 +84,7 @@ fun SettingPager(
             viewModel.setUiMode(UiMode.entries.getOrElse(index) { UiMode.Material }.value)
         },
         onOpenProfileTemplate = { navigator.push(Route.AppProfileTemplate) },
+        onOpenTuning = { navigator.push(Route.Tuning) },
         onSetSuCompatMode = viewModel::setSuCompatMode,
         onSetKernelUmountEnabled = viewModel::setKernelUmountEnabled,
         onSetSelinuxHideEnabled = viewModel::setSelinuxHideEnabled,

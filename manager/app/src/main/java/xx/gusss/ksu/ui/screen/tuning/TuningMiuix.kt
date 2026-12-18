@@ -1,0 +1,1003 @@
+package xx.gusss.ksu.ui.screen.tuning
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.NetworkCheck
+import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.SliderDefaults
+import xx.gusss.ksu.R
+import xx.gusss.ksu.ui.theme.LocalEnableBlur
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.LayoutDirection
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import xx.gusss.ksu.ui.util.rememberBlurBackdrop
+import xx.gusss.ksu.ui.viewmodel.TuningUiState
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import kotlin.math.roundToInt
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+
+@Composable
+fun TuningScreenMiuix(
+    state: TuningUiState,
+    actions: TuningActions,
+    bottomInnerPadding: Dp = 0.dp,
+) {
+    val enableBlur = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop(enableBlur)
+    val scrollBehavior = MiuixScrollBehavior()
+    val layoutDirection = LocalLayoutDirection.current
+    val listState = rememberLazyListState()
+
+    Scaffold(
+        topBar = {
+            GlassTopAppBar(
+                backdrop = backdrop,
+                progressiveBlur = true,
+                expandable = false,
+                title = stringResource(R.string.tuning_title),
+                navigationIcon = {
+                    GlassIconButton(onClick = actions.onBack) {
+                        val direction = LocalLayoutDirection.current
+                        Icon(
+                            modifier = Modifier.size(28.dp).graphicsLayer {
+                                if (direction == LayoutDirection.Rtl) scaleX = -1f
+                            },
+                            imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
+                            contentDescription = null,
+                            tint = colorScheme.onBackground,
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        popupHost = { },
+        contentWindowInsets = WindowInsets.systemBars
+            .add(WindowInsets.displayCutout)
+            .only(WindowInsetsSides.Horizontal),
+    ) { innerPadding ->
+        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .scrollEndHaptic()
+                    .overScrollVertical()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .padding(horizontal = 12.dp),
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 12.dp,
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding() +
+                        maxOf(
+                            bottomInnerPadding,
+                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        ) + 24.dp,
+                ),
+                overscrollEffect = null,
+            ) {
+                state.errorMessage?.let { msg ->
+                    item {
+                        Text(
+                            text = msg,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = colorScheme.error,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+
+                // ---- PERSISTENCE ----
+                item {
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        SwitchPreference(
+                            title = stringResource(R.string.tuning_persist_title),
+                            summary = stringResource(
+                                if (state.persist) R.string.tuning_persist_summary_on
+                                else R.string.tuning_persist_summary_off
+                            ),
+                            enabled = true,
+                            checked = state.persist,
+                            onCheckedChange = actions.onSetPersist,
+                        )
+                    }
+                }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        SwitchPreference(
+                            title = stringResource(R.string.tuning_persist_dangerous_title),
+                            summary = stringResource(
+                                if (state.persistDangerous) R.string.tuning_persist_dangerous_summary_on
+                                else R.string.tuning_persist_dangerous_summary_off
+                            ),
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.Lock,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.tuning_persist_dangerous_title),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            enabled = state.persist,
+                            checked = state.persistDangerous,
+                            onCheckedChange = { actions.onSetPersistDangerous(it, false) },
+                        )
+                    }
+                }
+
+                // ---- THERMALS ----
+                item { SectionHeaderMiuix(stringResource(R.string.tuning_section_thermals)) }
+                item {
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        val thermalName = state.profiles.firstOrNull { it.index == state.thermalCurrent }?.name
+                        val summary = when {
+                            !state.thermalSupported -> stringResource(R.string.tuning_unsupported)
+                            state.profiles.isEmpty() -> stringResource(R.string.tuning_profiles_unavailable)
+                            thermalName == null -> stringResource(R.string.tuning_profiles_unavailable)
+                            else -> stringResource(
+                                R.string.tuning_thermal_current,
+                                "${state.thermalCurrent} ($thermalName)",
+                            )
+                        }
+                        if (state.profiles.isNotEmpty()) {
+                            OverlayDropdownPreference(
+                                title = stringResource(R.string.tuning_thermal_profile),
+                                summary = summary,
+                                items = state.profiles.map { it.name },
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Thermostat,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.tuning_thermal_profile),
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                enabled = state.thermalSupported,
+                                selectedIndex = state.profiles
+                                    .indexOfFirst { it.index == state.thermalIndex }
+                                    .coerceAtLeast(0),
+                                onSelectedIndexChange = { pos ->
+                                    state.profiles.getOrNull(pos)?.let { actions.onSelectThermal(it.index, false) }
+                                },
+                            )
+                        } else {
+                            Text(
+                                text = summary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                                color = colorScheme.onSurfaceVariantSummary,
+                                fontSize = 14.sp,
+                            )
+                        }
+                        PerAppThermalEntryMiuix(
+                            count = state.thermalApps.size,
+                            onClick = actions.onOpenThermalApps,
+                        )
+                        if (state.chargeCurrentSupported) {
+                            val tenths = (state.chargeCurrent / 100_000L).toInt()
+                            val currentLabel = "${tenths / 10}.${tenths % 10} A"
+                            SwitchPreference(
+                                title = stringResource(R.string.tuning_charge_current_title),
+                                summary = stringResource(R.string.tuning_thermal_current, currentLabel),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Bolt,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = "Charge current",
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                enabled = true,
+                                checked = state.chargeWritable,
+                                onCheckedChange = actions.onSetChargeWritable,
+                            )
+                            if (state.chargeWritable) {
+                                val minTenths = 10
+                                // Slider stops at the ksud cap (device default,
+                                // 5 A hard cap when unreadable), never above it.
+                                val capTenths = (state.chargeCurrentCap / 100_000L).toInt()
+                                val maxTenths = capTenths.coerceIn(minTenths, 100)
+                                val currentTenths = (state.chargeCurrent / 100_000L).toInt()
+                                    .coerceIn(minTenths, maxTenths)
+
+                                IntSliderMiuix(
+                                    title = "Max Charging Current",
+                                    value = currentTenths,
+                                    range = minTenths..maxTenths,
+                                    step = 5,
+                                    formatter = { v -> "${v / 10}.${v % 10} A" },
+                                    onValueChange = { v ->
+                                        actions.onSetChargeCurrent(v * 100_000L)
+                                    },
+                                )
+                            }
+                        }
+                        if (state.chargeCurrentSupported && state.chargeCurrentCap > 0L) {
+                            Text(
+                                text = stringResource(
+                                    R.string.tuning_charge_current_cap_summary,
+                                    ampLabelMiuix(state.chargeCurrentDefault),
+                                    ampLabelMiuix(state.chargeCurrentCap),
+                                ),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                color = colorScheme.onSurfaceVariantSummary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        if (state.chargeLimitSupported) {
+                            val chargeLimitSummary = when {
+                                !state.chargeLimitEnabled ->
+                                    stringResource(R.string.tuning_charge_limit_off_summary)
+                                state.batteryCapacity >= 0 -> stringResource(
+                                    R.string.tuning_charge_limit_summary_now,
+                                    state.chargeLimitPercent,
+                                    state.batteryCapacity,
+                                )
+                                else -> stringResource(
+                                    R.string.tuning_charge_limit_summary,
+                                    state.chargeLimitPercent,
+                                )
+                            }
+                            SwitchPreference(
+                                title = stringResource(R.string.tuning_charge_limit),
+                                summary = chargeLimitSummary,
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.BatteryFull,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.tuning_charge_limit),
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                enabled = true,
+                                checked = state.chargeLimitEnabled,
+                                onCheckedChange = actions.onSetChargeLimitEnabled,
+                            )
+                            if (state.chargeLimitEnabled) {
+                                IntSliderMiuix(
+                                    title = stringResource(R.string.tuning_charge_limit_slider),
+                                    value = state.chargeLimitPercent,
+                                    range = 70..100,
+                                    step = 5,
+                                    formatter = { v -> "$v%" },
+                                    onValueChange = actions.onSetChargeLimitPercent,
+                                )
+                            }
+                        }
+                        val bypassSummary = when {
+                            !state.bypassSupported -> stringResource(R.string.tuning_unsupported)
+                            state.bypassEnabled -> stringResource(R.string.tuning_bypass_on)
+                            state.bypassCurrent -> stringResource(R.string.tuning_input_suspended)
+                            else -> stringResource(R.string.tuning_bypass_off)
+                        }
+                        SwitchPreference(
+                            title = stringResource(R.string.tuning_bypass_charging),
+                            summary = bypassSummary,
+                            startAction = {
+                                Icon(
+                                    Icons.Rounded.BatteryChargingFull,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = stringResource(R.string.tuning_bypass_charging),
+                                    tint = colorScheme.onBackground,
+                                )
+                            },
+                            enabled = state.bypassSupported,
+                            checked = state.bypassEnabled,
+                            onCheckedChange = actions.onSetBypass,
+                        )
+                    }
+                }
+
+                // ---- MEMORY ----
+                if (state.memory.supported) {
+                    item { SectionHeaderMiuix("Memory Management") }
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            Column {
+                                if (state.memory.swappinessSupported) {
+                                    IntInputMiuix(
+                                        title = "Swappiness",
+                                        value = state.memory.swappiness,
+                                        range = 0..100,
+                                        enabled = !state.memory.swappinessRo,
+                                        icon = Icons.Rounded.Memory,
+                                        onValueChange = actions.onSetSwappiness,
+                                    )
+                                    if (state.memory.swappinessRo) {
+                                        Text(
+                                            "Read-only in this kernel.",
+                                            color = colorScheme.error,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                }
+
+                                // VFS Cache Pressure
+                                if (state.memory.vfsSupported) {
+                                    IntInputMiuix(
+                                        title = "VFS Cache Pressure",
+                                        value = state.memory.vfsCache,
+                                        range = 0..1000,
+                                        icon = Icons.Rounded.Storage,
+                                        onValueChange = actions.onSetVfsCache,
+                                    )
+                                } else {
+                                    Text(
+                                        "VFS Cache Pressure is not supported in this kernel.",
+                                        color = colorScheme.error,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    )
+                                }
+
+                                // kcompressd
+                                if (state.memory.kcompressdSupported) {
+                                    IntInputMiuix(
+                                        title = "kcompressd",
+                                        value = state.memory.kcompressd,
+                                        range = 0..256,
+                                        icon = Icons.Rounded.Compress,
+                                        onValueChange = actions.onSetKcompressd,
+                                    )
+                                } else {
+                                    Text(
+                                        "kcompressd is not supported in this kernel.",
+                                        color = colorScheme.error,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    )
+                                }
+
+                                // MGLRU
+                                if (state.memory.mglruSupported) {
+                                    SwitchPreference(
+                                        title = "MGLRU",
+                                        summary = stringResource(R.string.tuning_thermal_current, state.memory.mglruRaw),
+                                        checked = state.memory.mglruEnabled,
+                                        onCheckedChange = actions.onSetMglru,
+                                    )
+                                } else {
+                                    Text(
+                                        "MGLRU is not supported in this kernel.",
+                                        color = colorScheme.error,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                    )
+                                }
+
+                                if (state.memory.mglruTtlSupported && (!state.memory.mglruSupported || state.memory.mglruEnabled)) {
+                                    IntInputMiuix(
+                                        title = "MGLRU min_ttl_ms",
+                                        value = state.memory.mglruTtl,
+                                        range = 0..10000,
+                                        icon = Icons.Rounded.Memory,
+                                        onValueChange = actions.onSetMglruTtl,
+                                    )
+                                }
+
+                            }
+                        }
+                    }
+                }
+
+                // ---- ZRAM ----
+                if (state.zram.supported) {
+                    item { SectionHeaderMiuix("zRAM") }
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            // State row
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Storage,
+                                    modifier = Modifier.padding(end = 6.dp),
+                                    contentDescription = "zRAM state",
+                                    tint = colorScheme.onBackground,
+                                )
+                                Text(
+                                    "State",
+                                    fontSize = 16.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    state.zram.status,
+                                    fontSize = 16.sp,
+                                    color = if (state.zram.swapActive) colorScheme.primary
+                                            else colorScheme.error,
+                                )
+                            }
+
+                            // Size dropdown
+                            val currentGb = state.zram.sizeGb
+                            val sizes = state.zram.sizes
+                            val labels = state.zram.sizeLabels
+                            val selectedIdx = sizes.indexOf(currentGb).takeIf { it >= 0 } ?: 0
+
+                            OverlayDropdownPreference(
+                                title = "Size",
+                                summary = if (currentGb == 0L) stringResource(R.string.tuning_current_auto) else stringResource(R.string.tuning_thermal_current, "${currentGb} GB"),
+                                items = labels,
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Memory,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = "zRAM size",
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                enabled = sizes.size > 1 && !state.isApplying,
+                                selectedIndex = selectedIdx,
+                                onSelectedIndexChange = { pos ->
+                                    sizes.getOrNull(pos)?.let { actions.onSetZramSize(it, false) }
+                                },
+                            )
+
+                            // Algorithm dropdown
+                            val algos = state.zram.compAvailable
+                            OverlayDropdownPreference(
+                                title = "Compression Algorithm",
+                                summary = stringResource(R.string.tuning_thermal_current, state.zram.compCurrent.ifEmpty { "—" }),
+                                items = algos,
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Compress,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = "zRAM algorithm",
+                                        tint = colorScheme.onBackground,
+                                    )
+                                },
+                                enabled = state.zram.swapActive && algos.isNotEmpty() && !state.isApplying,
+                                selectedIndex = algos.indexOf(state.zram.compCurrent).coerceAtLeast(0),
+                                onSelectedIndexChange = { pos ->
+                                    algos.getOrNull(pos)?.let { actions.onSetZramAlgorithm(it, false) }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // ---- SCHEDULERS ----
+                if (state.scheduler.supported || state.cgroups.isNotEmpty()) {
+                    item { SectionHeaderMiuix(stringResource(R.string.tuning_section_schedulers)) }
+
+                    // FakeDreamers
+                    item { SubHeaderMiuix(stringResource(R.string.tuning_section_fakedreamers)) }
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            if (state.scheduler.peltMultiplierSupported) {
+                                PeltMultiplierSwitchMiuix(
+                                    checked = state.scheduler.peltMultiplier != 0,
+                                    onCheckedChange = actions.onSetPeltMultiplier,
+                                )
+                            } else if (state.scheduler.skipHeadroomSupported) {
+                                Text(
+                                    stringResource(R.string.tuning_sched_pelt_unsupported),
+                                    color = colorScheme.error,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                )
+                            }
+                            if (state.scheduler.skipHeadroomSupported) {
+                                SwitchPreference(
+                                    title = stringResource(R.string.tuning_sched_skip_headroom),
+                                    summary = stringResource(
+                                        if (state.scheduler.skipHeadroom == 0) R.string.tuning_sched_skip_headroom_on
+                                        else R.string.tuning_sched_skip_headroom_off
+                                    ),
+                                    enabled = true,
+                                    checked = state.scheduler.skipHeadroom == 0,
+                                    onCheckedChange = actions.onSetSkipHeadroom,
+                                )
+                            }
+                            if (!state.scheduler.skipHeadroomSupported || state.scheduler.skipHeadroom == 0) {
+                                if (state.scheduler.hrScalingSupported) {
+                                    SwitchPreference(
+                                        title = stringResource(R.string.tuning_sched_hr_scaling),
+                                        summary = if (state.scheduler.hrScaling != 0) "On" else "Off",
+                                        enabled = true,
+                                        checked = state.scheduler.hrScaling != 0,
+                                        onCheckedChange = actions.onSetHrScaling,
+                                    )
+                                }
+                                if (!state.scheduler.hrScalingSupported || state.scheduler.hrScaling != 0) {
+                                    if (state.scheduler.boostHrLpSupported) {
+                                        IntSliderMiuix(
+                                            title = stringResource(R.string.tuning_sched_boost_lp),
+                                            value = state.scheduler.boostHrLp,
+                                            range = -50..100,
+                                            onValueChange = actions.onSetBoostHrLp,
+                                        )
+                                    }
+                                    if (state.scheduler.boostHrBigSupported) {
+                                        IntSliderMiuix(
+                                            title = stringResource(R.string.tuning_sched_boost_big),
+                                            value = state.scheduler.boostHrBig,
+                                            range = -50..100,
+                                            onValueChange = actions.onSetBoostHrBig,
+                                        )
+                                    }
+                                    if (state.scheduler.boostHrPrimeSupported) {
+                                        IntSliderMiuix(
+                                            title = stringResource(R.string.tuning_sched_boost_prime),
+                                            value = state.scheduler.boostHrPrime,
+                                            range = -50..30,
+                                            onValueChange = actions.onSetBoostHrPrime,
+                                        )
+                                    }
+                                }
+                            }
+                            if (!state.scheduler.supported) {
+                                Text(
+                                    "Not Supported, this is not a FakeDreamer Kernel.",
+                                    color = colorScheme.error,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    // CGroup
+                    if (state.cgroups.isNotEmpty()) {
+                        item { SubHeaderMiuix(stringResource(R.string.tuning_section_cgroup)) }
+                        state.cgroups.forEach { cg ->
+                            item {
+                                Card(
+                                    modifier = Modifier
+                                        .padding(top = 12.dp)
+                                        .fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = cgroupLabelMiuix(cg.name),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        fontSize = 16.sp,
+                                    )
+                                    
+                                    // UClamp Min & Max
+                                    if (cg.uclampMinSupported) {
+                                        IntInputMiuix(
+                                            title = stringResource(R.string.tuning_sched_uclamp_min),
+                                            value = cg.uclampMin,
+                                            range = cg.minRange,
+                                            icon = Icons.Rounded.Speed,
+                                            onValueChange = { actions.onSetCgroupUclampMin(cg.name, it, false) },
+                                        )
+                                    }
+                                    if (cg.uclampMaxSupported) {
+                                        IntInputMiuix(
+                                            title = stringResource(R.string.tuning_sched_uclamp_max),
+                                            value = cg.uclampMax,
+                                            range = cg.maxRange,
+                                            icon = Icons.Rounded.Speed,
+                                            onValueChange = { actions.onSetCgroupUclampMax(cg.name, it, false) },
+                                        )
+                                    } else if (!cg.uclampMinSupported) {
+                                        Text(
+                                            "UClamp is not supported in this kernel.",
+                                            color = colorScheme.error,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        )
+                                    }
+
+                                    // CPU Shares
+                                    if (cg.sharesSupported) {
+                                        IntSliderMiuix(
+                                            title = stringResource(R.string.tuning_sched_shares),
+                                            value = (cg.shares * 100 / 20480).coerceIn(5, 100),
+                                            range = 5..100,
+                                            step = 5,
+                                            icon = Icons.Rounded.Speed,
+                                            onValueChange = { pct -> actions.onSetCgroupShares(cg.name, pct * 20480 / 100) },
+                                        )
+                                    } else {
+                                        Text(
+                                            "Fair group CPU scheduling is disabled in this kernel.",
+                                            color = colorScheme.error,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- NETWORKING ----
+                if (state.network.supported) {
+                    item { SectionHeaderMiuix("Networking") }
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            if (state.network.tcpSupported) {
+                                OverlayDropdownPreference(
+                                    title = "TCP Cong. Alg.",
+                                    summary = stringResource(R.string.tuning_thermal_current, state.network.tcpCurrent),
+                                    items = state.network.tcpAvailable,
+                                    startAction = {
+                                        Icon(
+                                            Icons.Rounded.NetworkCheck,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = "TCP Congestion",
+                                            tint = colorScheme.onBackground,
+                                        )
+                                    },
+                                    enabled = state.network.tcpAvailable.isNotEmpty(),
+                                    selectedIndex = state.network.tcpAvailable.indexOf(state.network.tcpCurrent).coerceAtLeast(0),
+                                    onSelectedIndexChange = { pos ->
+                                        state.network.tcpAvailable.getOrNull(pos)?.let { actions.onSetTcpCongestion(it) }
+                                    },
+                                )
+                            }
+                            
+                            if (state.network.qdiscSupported) {
+                                val qdiscs = state.network.qdiscs
+                                OverlayDropdownPreference(
+                                    title = "Queueing Discipline",
+                                    summary = stringResource(R.string.tuning_thermal_current, state.network.qdiscCurrent),
+                                    items = qdiscs,
+                                    startAction = {
+                                        Icon(
+                                            Icons.Rounded.Router,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                            contentDescription = "QDisc",
+                                            tint = colorScheme.onBackground,
+                                        )
+                                    },
+                                    enabled = true,
+                                    selectedIndex = qdiscs.indexOf(state.network.qdiscCurrent).coerceAtLeast(0),
+                                    onSelectedIndexChange = { pos ->
+                                        qdiscs.getOrNull(pos)?.let { actions.onSetQdisc(it) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+    }
+}
+
+private fun ampLabelMiuix(ua: Long): String {
+    if (ua <= 0L) return "-"
+    val tenths = (ua / 100_000L).toInt()
+    return "${tenths / 10}.${tenths % 10} A"
+}
+
+@Composable
+private fun SectionHeaderMiuix(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 4.dp),
+        fontSize = 16.sp,
+    )
+}
+
+@Composable
+private fun SubHeaderMiuix(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 4.dp),
+        color = colorScheme.onSurfaceVariantSummary,
+        fontSize = 14.sp,
+    )
+}
+
+@Composable
+private fun PeltMultiplierSwitchMiuix(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SwitchPreference(
+        title = stringResource(R.string.tuning_sched_pelt_multiplier),
+        summary = if (checked) "On" else "Off",
+        enabled = true,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+    )
+}
+
+@Composable
+private fun IntSliderMiuix(
+    title: String,
+    value: Int,
+    range: IntRange,
+    step: Int = 1,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    formatter: (Int) -> String = { it.toString() },
+    onValueChange: (Int) -> Unit,
+) {
+    var dragValue by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    icon,
+                    modifier = Modifier.padding(end = 6.dp),
+                    contentDescription = null,
+                    tint = colorScheme.onBackground,
+                )
+            }
+            Text(title, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(formatter(dragValue.roundToInt()), fontSize = 16.sp, color = colorScheme.onSurfaceVariantSummary)
+        }
+        Spacer(Modifier.height(4.dp))
+        Slider(
+            value = dragValue,
+            onValueChange = { dragValue = it },
+            onValueChangeFinished = {
+                onValueChange(dragValue.roundToInt())
+                dragValue = value.toFloat()
+            },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = ((range.last - range.first) / step).coerceAtLeast(0) - 1,
+            enabled = enabled,
+            // FORCE MIUIX COLORS
+            colors = SliderDefaults.colors(
+                thumbColor = colorScheme.primary,
+                activeTrackColor = colorScheme.primary,
+                activeTickColor = colorScheme.onPrimary,
+            ),
+            modifier = Modifier.height(32.dp) // Make slider slightly more compact
+        )
+    }
+}
+
+@Composable
+private fun IntInputMiuix(
+    title: String,
+    value: Int,
+    range: IntRange,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    onValueChange: (Int) -> Unit,
+) {
+    var text by remember(value, range) { mutableStateOf(value.toString()) }
+
+    fun commit() {
+        if (!enabled) return
+        val parsed = text.toIntOrNull() ?: value
+        val clamped = parsed.coerceIn(range.first, range.last)
+        text = value.toString()
+        if (clamped != value) onValueChange(clamped)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                modifier = Modifier.padding(end = 6.dp),
+                contentDescription = null,
+                tint = colorScheme.onBackground,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 16.sp,
+                color = if (enabled) colorScheme.onBackground else colorScheme.onBackground.copy(alpha = 0.5f)
+            )
+            Text(
+                stringResource(R.string.tuning_current_range, value, range.first, range.last),
+                fontSize = 12.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+
+        BasicTextField(
+            value = text,
+            onValueChange = { new ->
+                if (enabled && new.length <= 5 && new.all { it.isDigit() }) text = new
+            },
+            singleLine = true,
+            enabled = enabled,
+            textStyle = TextStyle(
+                color = if (enabled) colorScheme.onBackground else colorScheme.onBackground.copy(alpha = 0.5f),
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center
+            ),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            modifier = Modifier
+                .width(64.dp)
+                .height(36.dp)
+                .border(
+                    width = 1.dp,
+                    color = if (enabled) colorScheme.primary else colorScheme.primary.copy(alpha = 0.3f),
+                    shape = RoundedCornerShape(8.dp)
+                ),
+            decorationBox = { innerTextField ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    innerTextField()
+                }
+            }
+        )
+        
+        Spacer(Modifier.width(8.dp))
+
+        Button(
+            onClick = { commit() },
+            enabled = enabled,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary
+            ),
+            modifier = Modifier
+                .width(48.dp)
+                .height(36.dp),
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text("Set", fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun PerAppThermalEntryMiuix(
+    count: Int,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Thermostat,
+            contentDescription = null,
+            tint = colorScheme.primary,
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.tuning_thermal_apps_title),
+                fontSize = 15.sp,
+            )
+            Text(
+                text = if (count == 0) {
+                    stringResource(R.string.tuning_thermal_apps_summary_none)
+                } else {
+                    stringResource(R.string.tuning_thermal_apps_summary_count, count)
+                },
+                fontSize = 12.sp,
+                color = colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+@Composable
+private fun cgroupLabelMiuix(name: String): String = when (name) {
+    "background" -> stringResource(R.string.tuning_sched_cgroup_background)
+    "top-app" -> stringResource(R.string.tuning_sched_cgroup_top_app)
+    "foreground" -> stringResource(R.string.tuning_sched_cgroup_foreground)
+    else -> name
+}

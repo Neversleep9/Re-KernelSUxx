@@ -145,6 +145,36 @@ fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false
     }
 }
 
+data class KsuCliResult(val code: Int, val out: String, val err: String) {
+    val isSuccess: Boolean get() = code == 0
+}
+
+/**
+ * Runs a ksud command and returns its exit code together with stdout/stderr.
+ * Used by screens that need to parse structured output such as
+ * `ksud tuning status`.
+ */
+suspend fun execKsudCommand(
+    args: String,
+    newShell: Boolean = false,
+    globalMnt: Boolean = false,
+): KsuCliResult = withContext(Dispatchers.IO) {
+    val command = "${getKsuDaemonPath()} $args"
+    val result = if (newShell) {
+        withNewRootShell(globalMnt) {
+            newJob().add(command).to(ArrayList<String>(), ArrayList<String>()).exec()
+        }
+    } else {
+        getRootShell(globalMnt).newJob().add(command)
+            .to(ArrayList<String>(), ArrayList<String>()).exec()
+    }
+    KsuCliResult(
+        code = result.code,
+        out = result.out.joinToString("\n"),
+        err = result.err.joinToString("\n"),
+    )
+}
+
 suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
     val shell = getRootShell()
     val out = shell.newJob()

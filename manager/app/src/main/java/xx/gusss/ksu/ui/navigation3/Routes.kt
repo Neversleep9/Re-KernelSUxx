@@ -53,6 +53,14 @@ sealed interface Route : NavKey, Parcelable {
 
     @Parcelize
     @Serializable
+    data object Tuning : Route
+
+    @Parcelize
+    @Serializable
+    data object TuningThermalApps : Route
+
+    @Parcelize
+    @Serializable
     data object AppProfileTemplate : Route
 
     @Parcelize
