@@ -10,7 +10,11 @@
 #include <sys/prctl.h>
 #include <utility>
 
-#include "uapi/ksu.h"
+#include "uapi/supercall.h"
+#include "uapi/app_profile.h"
+#include "uapi/feature.h"
+#include "uapi/selinux.h"
+#include "uapi/sulog.h"
 
 uint32_t get_kernel_uapi_version();
 
