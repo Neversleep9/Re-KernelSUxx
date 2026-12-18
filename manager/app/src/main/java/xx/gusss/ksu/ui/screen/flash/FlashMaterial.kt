@@ -46,6 +46,7 @@ import xx.gusss.ksu.ui.component.KeyEventBlocker
 import xx.gusss.ksu.ui.component.material.ExpressiveScaffold
 import xx.gusss.ksu.ui.component.material.SnackBarHost
 import xx.gusss.ksu.ui.component.material.TopBarBackButton
+import xx.gusss.ksu.ui.component.modulepreflash.ModulePreflashDialog
 import xx.gusss.ksu.ui.component.material.expressiveTopAppBarColors
 
 @Composable
@@ -59,6 +60,15 @@ fun FlashScreenMaterial(
         JailbreakFlashWarningDialog(
             onConfirm = actions.onConfirmJailbreakWarning,
             onDismiss = actions.onDismissJailbreakWarning,
+        )
+    }
+    if (state.showPreflashDialog) {
+        ModulePreflashDialog(
+            show = true,
+            results = state.preflashResults,
+            isInspecting = state.isPreflashInspecting,
+            onConfirm = actions.onConfirmPreflash,
+            onDismiss = actions.onDismissPreflash,
         )
     }
 

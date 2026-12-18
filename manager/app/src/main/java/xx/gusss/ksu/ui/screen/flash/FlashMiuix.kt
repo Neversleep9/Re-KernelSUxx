@@ -45,6 +45,7 @@ import xx.gusss.ksu.R
 import xx.gusss.ksu.ui.component.KeyEventBlocker
 import xx.gusss.ksu.ui.component.dialog.ModalGlassDialog
 import xx.gusss.ksu.ui.component.dialog.dialogActionFocus
+import xx.gusss.ksu.ui.component.modulepreflash.ModulePreflashDialog
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
 import xx.gusss.ksu.ui.util.overScrollTopAppBar
 import xx.gusss.ksu.ui.util.rememberBlurBackdrop
@@ -122,6 +123,16 @@ fun FlashScreenMiuix(
                 )
             }
         }
+    }
+
+    if (state.showPreflashDialog) {
+        ModulePreflashDialog(
+            show = true,
+            results = state.preflashResults,
+            isInspecting = state.isPreflashInspecting,
+            onConfirm = actions.onConfirmPreflash,
+            onDismiss = actions.onDismissPreflash,
+        )
     }
 
     Scaffold(

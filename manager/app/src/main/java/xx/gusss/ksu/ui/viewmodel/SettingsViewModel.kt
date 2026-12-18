@@ -42,6 +42,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             val checkUpdate = repo.checkUpdate
             val checkModuleUpdate = repo.checkModuleUpdate
+            val modulePreflashInspection = repo.modulePreflashInspection
             val themeMode = repo.themeMode
             val miuixMonet = repo.miuixMonet
             val keyColor = repo.keyColor
@@ -112,6 +113,7 @@ class SettingsViewModel(
                     uiMode = uiMode,
                     checkUpdate = checkUpdate,
                     checkModuleUpdate = checkModuleUpdate,
+                    modulePreflashInspection = modulePreflashInspection,
                     themeMode = themeMode,
                     miuixMonet = miuixMonet,
                     miuixPureBlack = repo.miuixPureBlack,
@@ -202,6 +204,11 @@ class SettingsViewModel(
     fun setCheckModuleUpdate(enabled: Boolean) {
         repo.checkModuleUpdate = enabled
         _uiState.update { it.copy(checkModuleUpdate = enabled) }
+    }
+
+    fun setModulePreflashInspection(enabled: Boolean) {
+        repo.modulePreflashInspection = enabled
+        _uiState.update { it.copy(modulePreflashInspection = enabled) }
     }
 
     fun setThemeMode(mode: Int) {

@@ -47,6 +47,7 @@ interface SettingsRepository {
     /** Umount paths added from the manager, as "path|flags" entries. */
     var umountPaths: Set<String>
     var useSoftReboot: Boolean
+    var modulePreflashInspection: Boolean
     val intentToken: String
 
     suspend fun getSuCompatStatus(): String

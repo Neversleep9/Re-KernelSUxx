@@ -153,6 +153,15 @@ fun SettingPagerMaterial(
                                 badgeCount = uiState.moduleUpdateCount,
                                 onCheckedChange = actions.onSetCheckModuleUpdate
                             )
+                        },
+                        {
+                            SegmentedSwitchItem(
+                                icon = Icons.Filled.Security,
+                                title = stringResource(R.string.settings_module_preflash),
+                                summary = stringResource(R.string.settings_module_preflash_summary),
+                                checked = uiState.modulePreflashInspection,
+                                onCheckedChange = actions.onSetModulePreflashInspection
+                            )
                         }
                     )
                 )

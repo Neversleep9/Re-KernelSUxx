@@ -190,6 +190,21 @@ fun SettingPagerMiuix(
                                     )
                                 }
                             }
+                            InsetDivider()
+                            SwitchPreference(
+                                title = stringResource(R.string.settings_module_preflash),
+                                summary = stringResource(R.string.settings_module_preflash_summary),
+                                startAction = {
+                                    Icon(
+                                        Icons.Rounded.Shield,
+                                        modifier = Modifier.padding(end = 6.dp),
+                                        contentDescription = stringResource(R.string.settings_module_preflash),
+                                        tint = colorScheme.onBackground
+                                    )
+                                },
+                                checked = uiState.modulePreflashInspection,
+                                onCheckedChange = actions.onSetModulePreflashInspection
+                            )
                         }
                     }
 

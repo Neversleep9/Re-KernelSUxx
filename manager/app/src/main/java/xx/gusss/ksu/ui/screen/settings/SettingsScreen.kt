@@ -78,6 +78,7 @@ fun SettingPager(
     val actions = SettingsScreenActions(
         onSetCheckUpdate = viewModel::setCheckUpdate,
         onSetCheckModuleUpdate = viewModel::setCheckModuleUpdate,
+        onSetModulePreflashInspection = viewModel::setModulePreflashInspection,
         onOpenTheme = { navigator.push(Route.ColorPalette) },
         onSetUiModeIndex = { index ->
             viewModel.setUiMode(UiMode.entries.getOrElse(index) { UiMode.Material }.value)

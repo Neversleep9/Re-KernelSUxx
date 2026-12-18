@@ -20,9 +20,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xx.gusss.ksu.Natives
 import xx.gusss.ksu.R
+import xx.gusss.ksu.data.repository.isModulePreflashEnabled
 import xx.gusss.ksu.ui.LocalUiMode
 import xx.gusss.ksu.ui.UiMode
 import xx.gusss.ksu.ui.navigation3.LocalNavigator
+import xx.gusss.ksu.ui.util.ModulePreflash
+import xx.gusss.ksu.ui.util.ModulePreflashResult
 import xx.gusss.ksu.ui.util.RebootSuggestion
 import xx.gusss.ksu.ui.util.reboot
 
@@ -40,7 +43,11 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
     val requiresRebootChoice = flashIt is FlashIt.FlashModules &&
         rebootSuggestion == RebootSuggestion.HARD && Natives.isLateLoadMode
     var showRebootOptions by rememberSaveable { mutableStateOf(false) }
-    var flashingEnabled by rememberSaveable { mutableStateOf(!needJailbreakWarning) }
+    val needModulePreflash = flashIt is FlashIt.FlashModules && isModulePreflashEnabled()
+    var preflashConfirmed by rememberSaveable { mutableStateOf(!needModulePreflash) }
+    var preflashResults by rememberSaveable { mutableStateOf<List<ModulePreflashResult>>(emptyList()) }
+    var isPreflashInspecting by rememberSaveable { mutableStateOf(needModulePreflash && !preflashConfirmed) }
+    var flashingEnabled by rememberSaveable { mutableStateOf(!needJailbreakWarning && preflashConfirmed) }
     var warningDismissed by remember { mutableStateOf(false) }
     val uiMode = LocalUiMode.current
     val snackbarHost = remember { SnackbarHostState() }
@@ -78,6 +85,23 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
         }
     }
 
+    androidx.compose.runtime.LaunchedEffect(flashIt) {
+        if (flashIt is FlashIt.FlashModules && needModulePreflash && !preflashConfirmed && preflashResults.isEmpty()) {
+            isPreflashInspecting = true
+            withContext(Dispatchers.IO) {
+                try {
+                    preflashResults = flashIt.uris.map { uri ->
+                        ModulePreflash.inspectModuleZip(context, uri)
+                    }
+                } catch (e: Throwable) {
+                    android.util.Log.e("FlashScreen", "Module preflash failed", e)
+                } finally {
+                    isPreflashInspecting = false
+                }
+            }
+        }
+    }
+
     FlashEffect(
         flashIt = flashIt,
         text = text,
@@ -99,6 +123,9 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
             else -> R.string.reboot
         },
         actionInProgress = actionInProgress,
+        showPreflashDialog = needModulePreflash && !preflashConfirmed,
+        preflashResults = preflashResults,
+        isPreflashInspecting = isPreflashInspecting,
     )
     val actions = FlashScreenActions(
         onBack = dropUnlessResumed { if (backEnabled) navigator.pop() },
@@ -118,6 +145,11 @@ fun FlashScreen(flashIt: FlashIt, onBackEnabledChange: (Boolean) -> Unit) {
                 navigator.pop()
             }
         },
+        onConfirmPreflash = {
+            preflashConfirmed = true
+            flashingEnabled = true
+        },
+        onDismissPreflash = dropUnlessResumed { navigator.pop() },
     )
 
     when (uiMode) {
