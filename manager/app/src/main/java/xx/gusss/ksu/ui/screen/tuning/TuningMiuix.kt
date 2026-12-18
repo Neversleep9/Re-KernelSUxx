@@ -94,6 +94,7 @@ fun TuningScreenMiuix(
     state: TuningUiState,
     actions: TuningActions,
     bottomInnerPadding: Dp = 0.dp,
+    showBackButton: Boolean = true,
 ) {
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
@@ -109,7 +110,7 @@ fun TuningScreenMiuix(
                 expandable = false,
                 title = stringResource(R.string.tuning_title),
                 navigationIcon = {
-                    GlassIconButton(onClick = actions.onBack) {
+                    if (showBackButton) GlassIconButton(onClick = actions.onBack) {
                         val direction = LocalLayoutDirection.current
                         Icon(
                             modifier = Modifier.size(28.dp).graphicsLayer {

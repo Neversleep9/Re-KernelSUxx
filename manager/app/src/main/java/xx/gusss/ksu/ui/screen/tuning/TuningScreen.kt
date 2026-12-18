@@ -31,7 +31,7 @@ internal fun TuningError(message: String?) {
 }
 
 /**
- * KTune core tuning screen, reached from Settings (not a bottom-bar tab).
+ * KTune core tuning screen, the center bottom-bar tab (page 2).
  *
  * ksud refuses the dangerous knobs without an explicit flag, so every such
  * action is confirmed here first and only then forwarded with the flag:
@@ -41,7 +41,7 @@ internal fun TuningError(message: String?) {
  * capped by ksud; the sliders stop at the reported cap.
  */
 @Composable
-fun TuningScreen(bottomInnerPadding: Dp = 0.dp) {
+fun TuningScreen(bottomInnerPadding: Dp = 0.dp, showBackButton: Boolean = true) {
     val navigator = LocalNavigator.current
     val viewModel = viewModel<TuningViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -142,7 +142,7 @@ fun TuningScreen(bottomInnerPadding: Dp = 0.dp) {
 
     when (LocalUiMode.current) {
         // Aurora reuses the Miuix variant, glass/custom background included.
-        UiMode.Miuix, UiMode.Aurora -> TuningScreenMiuix(uiState, actions, bottomInnerPadding)
-        UiMode.Material -> TuningScreenMaterial(uiState, actions, bottomInnerPadding)
+        UiMode.Miuix, UiMode.Aurora -> TuningScreenMiuix(uiState, actions, bottomInnerPadding, showBackButton)
+        UiMode.Material -> TuningScreenMaterial(uiState, actions, bottomInnerPadding, showBackButton)
     }
 }

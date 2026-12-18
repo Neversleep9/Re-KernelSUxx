@@ -460,7 +460,7 @@ fun MainScreen(
     // Home and Settings reachable instead of hiding all navigation: page 0 is
     // Home and page 1 is Settings, so diagnostics stay available.
     val pagerState = rememberPagerState(
-        initialPage = if (isFullFeatured) initialPage else if (initialPage == 3) 1 else 0,
+        initialPage = if (isFullFeatured) initialPage else if (initialPage == 4) 1 else 0,
         pageCount = { if (isFullFeatured) MainPagerConfig.PAGE_COUNT else 2 },
     )
     val mainPagerState = rememberMainPagerState(
@@ -545,7 +545,7 @@ fun MainScreen(
     LaunchedEffect(settledPage) {
         // Report the full-featured page index so the persisted selection is
         // not clobbered by the limited-mode mapping (Settings is page 1 there).
-        onPageChanged(if (!isFullFeatured && settledPage == 1) 3 else settledPage)
+        onPageChanged(if (!isFullFeatured && settledPage == 1) 4 else settledPage)
     }
 
     val currentPage = mainPagerState.pagerState.currentPage
@@ -595,8 +595,9 @@ fun MainScreen(
                             page == 0 -> if (contentReady || isCurrentPage) HomePager(navController, bottomInnerPadding, isCurrentPage)
                             !isFullFeatured -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                             page == 1 -> if (contentReady || isCurrentPage) SuperUserPager(navController, bottomInnerPadding, isCurrentPage)
-                            page == 2 -> if (contentReady || isCurrentPage) ModulePager(bottomInnerPadding, isCurrentPage)
-                            page == 3 -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
+                            page == 2 -> if (contentReady || isCurrentPage) TuningScreen(bottomInnerPadding, showBackButton = false)
+                            page == 3 -> if (contentReady || isCurrentPage) ModulePager(bottomInnerPadding, isCurrentPage)
+                            page == 4 -> if (contentReady || isCurrentPage) SettingPager(navController, bottomInnerPadding, isCurrentPage)
                         }
                     }
                 }

@@ -85,6 +85,7 @@ fun TuningScreenMaterial(
     state: TuningUiState,
     actions: TuningActions,
     bottomInnerPadding: Dp = 0.dp,
+    showBackButton: Boolean = true,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val layoutDirection = LocalLayoutDirection.current
@@ -99,7 +100,7 @@ fun TuningScreenMaterial(
                     Text(stringResource(R.string.tuning_title), fontWeight = FontWeight.SemiBold)
                 },
                 navigationIcon = {
-                    TopBarBackButton(onClick = actions.onBack)
+                    if (showBackButton) TopBarBackButton(onClick = actions.onBack)
                 },
                 colors = expressiveTopAppBarColors(),
                 windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),

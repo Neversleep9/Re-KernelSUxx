@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,14 +85,14 @@ fun BottomBarMiuix(
             selectedIndex = mainState.selectedPage,
             onSelect = { mainState.animateToPage(it) },
             backdrop = blurBackdrop.takeIf { isRuntimeShaderSupported() },
-            modifier = guardedModifier.padding(horizontal = 24.dp).widthIn(max = 400.dp),
+            modifier = guardedModifier.padding(horizontal = 16.dp).widthIn(max = 440.dp),
         )
     } else {
         val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
         FloatingBottomBar(
             modifier = guardedModifier
-                .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomPadding),
             selectedIndex = mainState.selectedPage,
             onSelected = { mainState.animateToPage(it) },
             backdrop = backdrop,
@@ -103,7 +105,7 @@ fun BottomBarMiuix(
                     onClick = {
                         activateTab(index)
                     },
-                    modifier = Modifier.defaultMinSize(minWidth = 76.dp)
+                    modifier = Modifier.defaultMinSize(minWidth = 64.dp)
                 ) {
                     // Icon and label take LocalContentColor so the FloatingBottomBar backdrop copy
                     // can recolor them to the accent tone inside the indicator pill.
@@ -139,6 +141,7 @@ enum class BottomBarDestination(
 ) {
     Home(R.string.home, MiuixIcons.Symbol.HomeScreen.toImageVector()),
     SuperUser(R.string.superuser, MiuixIcons.Symbol.PrivacySecurity.toImageVector()),
+    Tuning(R.string.tuning_title, Icons.Rounded.Tune),
     Module(R.string.module, MiuixIcons.Symbol.OuterScreenApps.toImageVector(weight = SymbolWeights.Max)),
     Setting(R.string.settings, MiuixIcons.Symbol.AppSettings.toImageVector())
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PhonelinkLock
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Backup
@@ -475,20 +474,6 @@ fun SettingPagerMiuix(
                                 title = profileTemplate,
                                 summary = stringResource(id = R.string.settings_profile_template_summary),
                                 onClick = actions.onOpenProfileTemplate
-                            )
-                            InsetDivider()
-                            ArrowPreference(
-                                title = stringResource(id = R.string.tuning_title),
-                                summary = stringResource(id = R.string.tuning_settings_summary),
-                                startAction = {
-                                    Icon(
-                                        Icons.Rounded.Tune,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = stringResource(id = R.string.tuning_title),
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = actions.onOpenTuning
                             )
                         }
                     }

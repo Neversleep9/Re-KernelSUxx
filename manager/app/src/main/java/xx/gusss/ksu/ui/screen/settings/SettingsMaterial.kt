@@ -536,24 +536,6 @@ fun SettingPagerMaterial(
                                 )
                             }
                         )
-                    }, {
-                        SegmentedListItem(
-                            onClick = actions.onOpenTuning,
-                            headlineContent = { Text(stringResource(id = R.string.tuning_title)) },
-                            supportingContent = { Text(stringResource(id = R.string.tuning_settings_summary)) },
-                            leadingContent = {
-                                Icon(
-                                    Icons.Filled.Tune,
-                                    stringResource(id = R.string.tuning_title)
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    null
-                                )
-                            }
-                        )
                     })
                 )
             }

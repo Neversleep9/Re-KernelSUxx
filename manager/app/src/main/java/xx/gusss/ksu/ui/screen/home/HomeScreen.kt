@@ -126,7 +126,7 @@ fun HomePager(
             reboot(if (uiState.isLateLoadMode || isSoftRebootPreferred()) "soft_reboot" else "")
         },
         onSuperuserClick = { mainPagerState.animateToPage(1) },
-        onModulesClick = { mainPagerState.animateToPage(2) },
+        onModulesClick = { mainPagerState.animateToPage(3) },
     )
 
     when (LocalUiMode.current) {
