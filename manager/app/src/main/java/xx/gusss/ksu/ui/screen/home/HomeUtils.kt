@@ -1,8 +1,16 @@
 package xx.gusss.ksu.ui.screen.home
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.pm.PackageInfoCompat
+import xx.gusss.ksu.R
+import xx.gusss.ksu.data.repository.isSoftRebootPreferred
+import xx.gusss.ksu.ui.component.dialog.rememberConfirmDialog
+import xx.gusss.ksu.ui.util.PendingChange
+import xx.gusss.ksu.ui.util.reboot
 
 @Immutable
 data class ManagerVersion(
@@ -36,4 +44,27 @@ fun getManagerVersion(context: Context): ManagerVersion {
         versionName = packageInfo.versionName!!,
         versionCode = versionCode
     )
+}
+
+@Composable
+fun rememberPendingRebootDialog(changes: List<PendingChange>): () -> Unit {
+    val context = LocalContext.current
+    val title = stringResource(R.string.pending_reboot_dialog_title)
+    val confirm = stringResource(if (isSoftRebootPreferred()) R.string.reboot_soft else R.string.reboot)
+    val dismiss = stringResource(android.R.string.cancel)
+    val confirmDialog = rememberConfirmDialog(onConfirm = {
+        reboot(if (isSoftRebootPreferred()) "soft_reboot" else "")
+    })
+    return {
+        val content = changes.joinToString("\n") {
+            "- **${it.name}** \u00b7 ${context.getString(it.type.labelRes)}"
+        }
+        confirmDialog.showConfirm(
+            title = title,
+            content = content,
+            markdown = true,
+            confirm = confirm,
+            dismiss = dismiss,
+        )
+    }
 }

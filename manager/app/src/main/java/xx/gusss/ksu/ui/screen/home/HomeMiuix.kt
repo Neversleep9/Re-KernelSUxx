@@ -237,6 +237,15 @@ fun HomePagerMiuix(
                             actions = actions,
                             aurora = aurora,
                         )
+                        val showPendingRebootDialog = rememberPendingRebootDialog(state.pendingReboot)
+                        if (state.pendingReboot.isNotEmpty()) {
+                            WarningCard(
+                                message = stringResource(id = R.string.pending_reboot_card_title, state.pendingReboot.size),
+                                level = WarningLevel.Notice,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = showPendingRebootDialog
+                            )
+                        }
                         // Concept summary cards sit right under the Working
                         // card: status and warnings keep priority at the
                         // top, counts follow before the info card.

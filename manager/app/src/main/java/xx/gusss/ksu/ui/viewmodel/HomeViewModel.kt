@@ -21,11 +21,13 @@ import xx.gusss.ksu.ui.screen.home.HomeUiState
 import xx.gusss.ksu.ui.screen.home.SystemInfo
 import xx.gusss.ksu.ui.screen.home.getManagerVersion
 import xx.gusss.ksu.ui.util.BootStageStatus
+import xx.gusss.ksu.ui.util.PendingRebootHelper
 import xx.gusss.ksu.ui.util.checkBootStages
 import xx.gusss.ksu.ui.util.checkNewVersion
 import xx.gusss.ksu.ui.util.getRootShell
 import xx.gusss.ksu.ui.util.getSELinuxStatusRaw
 import xx.gusss.ksu.ui.util.isLastSuccessfulBoot
+import xx.gusss.ksu.ui.util.listModules
 import xx.gusss.ksu.ui.util.module.LatestVersionInfo
 import xx.gusss.ksu.ui.util.resolveDeviceName
 import xx.gusss.ksu.ui.util.rootAvailable
@@ -127,6 +129,12 @@ class HomeViewModel(
             ),
             simpleMode = settingsRepo.simpleMode,
             homeCardIcons = settingsRepo.homeCardIcons,
+            pendingReboot = if (probeRuntime && isManager && isRootAvailable) {
+                runCatching { PendingRebootHelper.compute(ksuApp, listModules()) }
+                    .getOrDefault(emptyList())
+            } else {
+                emptyList()
+            },
         )
     }
 }

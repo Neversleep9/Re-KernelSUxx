@@ -3,6 +3,7 @@ package xx.gusss.ksu.ui.screen.home
 import androidx.compose.runtime.Immutable
 import xx.gusss.ksu.KernelVersion
 import xx.gusss.ksu.ui.util.BootStageStatus
+import xx.gusss.ksu.ui.util.PendingChange
 import xx.gusss.ksu.ui.util.module.LatestVersionInfo
 
 @Immutable
@@ -29,6 +30,7 @@ data class HomeUiState(
     val showKsudWarning: Boolean = false,
     val simpleMode: Boolean = false,
     val homeCardIcons: Boolean = true,
+    val pendingReboot: List<PendingChange> = emptyList(),
 ) {
     val isSELinuxPermissive: Boolean
         get() = systemInfo.selinuxStatus == "Permissive"

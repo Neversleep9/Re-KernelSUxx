@@ -473,4 +473,11 @@
     <string name="module_preflash_risk_binary">Menyertakan biner ELF native yang dapat dieksekusi</string>
     <string name="module_preflash_risk_webui">Menyertakan dasbor WebUI</string>
     <string name="module_preflash_risk_unreadable">Arsip paket tidak dapat dibaca atau kosong</string>
+    <string name="pending_reboot_card_title">Perubahan modul menunggu mulai ulang: %d</string>
+    <string name="pending_reboot_dialog_title">Perubahan Menunggu Mulai Ulang</string>
+    <string name="pending_reboot_install">Pasang</string>
+    <string name="pending_reboot_update">Perbarui</string>
+    <string name="pending_reboot_remove">Copot</string>
+    <string name="pending_reboot_enable">Aktifkan</string>
+    <string name="pending_reboot_disable">Nonaktifkan</string>
 </resources>

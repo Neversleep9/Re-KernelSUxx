@@ -527,4 +527,11 @@
     <string name="module_preflash_risk_binary">Includes native ELF binary executable</string>
     <string name="module_preflash_risk_webui">Includes WebUI dashboard</string>
     <string name="module_preflash_risk_unreadable">Package archive is unreadable or empty</string>
+    <string name="pending_reboot_card_title">Module changes pending reboot: %d</string>
+    <string name="pending_reboot_dialog_title">Changes Pending Reboot</string>
+    <string name="pending_reboot_install">Install</string>
+    <string name="pending_reboot_update">Update</string>
+    <string name="pending_reboot_remove">Uninstall</string>
+    <string name="pending_reboot_enable">Enable</string>
+    <string name="pending_reboot_disable">Disable</string>
 </resources>
