@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import xx.gusss.ksu.R
 import xx.gusss.ksu.data.model.AppInfo
 import xx.gusss.ksu.ui.component.AppIconImage
@@ -70,9 +72,11 @@ import xx.gusss.ksu.ui.component.material.rememberSearchAppBar
 import xx.gusss.ksu.ui.component.material.SegmentedColumn
 import xx.gusss.ksu.ui.component.material.SegmentedItem
 import xx.gusss.ksu.ui.component.material.SegmentedListItem
+import xx.gusss.ksu.ui.component.profilebackup.rememberProfileBackupState
 import xx.gusss.ksu.ui.component.statustag.StatusTag
 import xx.gusss.ksu.ui.util.ownerNameForUid
 import xx.gusss.ksu.ui.viewmodel.AppSortType
+import xx.gusss.ksu.ui.viewmodel.SuperUserViewModel
 
 @Composable
 fun SuperUserPagerMaterial(
@@ -93,6 +97,17 @@ fun SuperUserPagerMaterial(
 
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val profileBackup = rememberProfileBackupState(
+        appsProvider = { SuperUserViewModel.apps.ifEmpty { uiState.groupedApps.flatMap { it.apps } } },
+        onRefresh = actions.onRefresh,
+        showMessage = { msg ->
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(msg)
+            }
+        },
+    )
 
     val searchAppBar = rememberSearchAppBar(
             floatingPill = true,
@@ -201,7 +216,7 @@ fun SuperUserPagerMaterial(
                             onDismissRequest = { showDropdown = false }
                         ) {
                             val filterCount = if (uiState.userIds.size > 1) 2 else 1
-                            DropdownMenuGroup(shapes = MenuDefaults.groupShapes()) {
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
                                 CheckableDropdownMenuItem(
                                     text = { Text(stringResource(R.string.show_system_apps)) },
                                     checked = uiState.showSystemApps,
@@ -238,6 +253,31 @@ fun SuperUserPagerMaterial(
                                         shapes = MenuDefaults.itemShape(index = 1, count = filterCount),
                                     )
                                 }
+                            }
+
+                            Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 1, count = 2)) {
+                                SelectableDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.backup_profiles)) },
+                                    selected = false,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        showDropdown = false
+                                        profileBackup.showBackup()
+                                    },
+                                    shapes = MenuDefaults.itemShape(index = 0, count = 2),
+                                )
+                                SelectableDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.restore_profiles)) },
+                                    selected = false,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        showDropdown = false
+                                        profileBackup.showRestore()
+                                    },
+                                    shapes = MenuDefaults.itemShape(index = 1, count = 2),
+                                )
                             }
                         }
                     }

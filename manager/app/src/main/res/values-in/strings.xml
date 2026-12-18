@@ -480,4 +480,26 @@
     <string name="pending_reboot_remove">Copot</string>
     <string name="pending_reboot_enable">Aktifkan</string>
     <string name="pending_reboot_disable">Nonaktifkan</string>
+    <string name="backup_profiles">Cadangkan profil aplikasi</string>
+    <string name="restore_profiles">Pulihkan profil aplikasi</string>
+    <string name="backup_export_file">Ekspor ke berkas</string>
+    <string name="backup_export_file_summary">Simpan profil aplikasi sebagai berkas JSON</string>
+    <string name="backup_copy_clipboard">Salin ke papan klip</string>
+    <string name="backup_copy_clipboard_summary">Salin data profil ke papan klip</string>
+    <string name="restore_import_file">Impor dari berkas</string>
+    <string name="restore_import_file_summary">Pilih berkas cadangan JSON untuk dipulihkan</string>
+    <string name="restore_paste_clipboard">Baca dari papan klip</string>
+    <string name="restore_paste_clipboard_summary">Pulihkan data profil dari teks papan klip</string>
+    <string name="backup_profiles_empty">Tidak ada profil aplikasi yang dikonfigurasi untuk dicadangkan</string>
+    <string name="backup_profiles_success">Profil aplikasi disalin ke papan klip</string>
+    <string name="backup_profiles_file_saved">Profil aplikasi berhasil disimpan</string>
+    <string name="backup_profiles_failed">Gagal mengekspor profil: %s</string>
+    <string name="restore_confirm_title">Pulihkan profil aplikasi</string>
+    <string name="restore_confirm_message">Ditemukan %1$d profil dalam cadangan: %2$d terpasang di perangkat ini, %3$d tidak terpasang.
+
+Apakah Anda ingin memulihkan profil ini?</string>
+    <string name="restore_profiles_success">Berhasil memulihkan %1$d profil aplikasi (%2$d tidak terpasang, dilewati)</string>
+    <string name="restore_profiles_failed">Gagal memulihkan profil: %s</string>
+    <string name="restore_data_invalid">Tidak ditemukan data cadangan profil yang valid</string>
+    <string name="restore_clipboard_invalid">Papan klip tidak berisi data cadangan profil yang valid</string>
 </resources>

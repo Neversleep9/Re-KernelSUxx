@@ -57,6 +57,7 @@ import xx.gusss.ksu.ui.component.miuix.GlassMenuButton
 import xx.gusss.ksu.ui.component.miuix.FloatingSearchPill
 import xx.gusss.ksu.ui.component.miuix.SearchPager
 import xx.gusss.ksu.ui.component.miuix.searchPageModifier
+import xx.gusss.ksu.ui.component.profilebackup.rememberProfileBackupState
 import xx.gusss.ksu.ui.component.statustag.StatusTag
 import xx.gusss.ksu.ui.theme.LocalEnableBlur
 import xx.gusss.ksu.ui.theme.isInDarkTheme
@@ -69,6 +70,7 @@ import xx.gusss.ksu.ui.util.shouldShowSplitPane
 import xx.gusss.ksu.ui.util.verticalOnly
 import xx.gusss.ksu.ui.util.withContentPadding
 import xx.gusss.ksu.ui.viewmodel.AppSortType
+import xx.gusss.ksu.ui.viewmodel.SuperUserViewModel
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -105,6 +107,14 @@ fun SuperUserPagerMiuix(
     val lazyListState = rememberLazyListState()
 
     val backdrop = rememberBlurBackdrop(enableBlur)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val profileBackup = rememberProfileBackupState(
+        appsProvider = { SuperUserViewModel.apps.ifEmpty { uiState.groupedApps.flatMap { it.apps } } },
+        onRefresh = actions.onRefresh,
+        showMessage = { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+        },
+    )
 
     Box(Modifier.fillMaxSize()) {
         Scaffold(
@@ -191,6 +201,26 @@ fun SuperUserPagerMiuix(
                                         },
                                     )
                                 }
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                    thickness = 1.5.dp,
+                                )
+                                GlassPopupItem(
+                                    text = stringResource(R.string.backup_profiles),
+                                    selected = false,
+                                    onClick = {
+                                        profileBackup.showBackup()
+                                        dismiss()
+                                    },
+                                )
+                                GlassPopupItem(
+                                    text = stringResource(R.string.restore_profiles),
+                                    selected = false,
+                                    onClick = {
+                                        profileBackup.showRestore()
+                                        dismiss()
+                                    },
+                                )
                             }
                         }
                     },
