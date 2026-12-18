@@ -124,7 +124,7 @@ jobs:
       target: ${{ matrix.target }}
       pack_lkm: ${{ matrix.pack_lkm }}
       pack_ksuinit: ${{ matrix.pack_ksuinit }}
-  
+
   build-ksud-extra:
     needs: [build-lkm, build-ksuinit]
     strategy:
@@ -155,16 +155,30 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Write key
-        if: ${{ ( github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' )) || github.ref_type == 'tag' }}
+      # Build non-PR: tanda tangan pakai keystore milik sendiri dari GitHub Secrets
+      - name: Write release key
+        if: github.event_name != 'pull_request'
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          K_ALIAS: ${{ secrets.KEY_ALIAS }}
+          K_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-            {
-              echo KEYSTORE_PASSWORD='password'
-              echo KEY_ALIAS='alias'
-              echo KEY_PASSWORD='password'
-              echo KEYSTORE_FILE='dummy.keystore'
-            } >> gradle.properties
+          for v in KS_B64 KS_PASS K_ALIAS K_PASS; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret untuk $v belum diisi (KEYSTORE_B64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD)"
+              exit 1
+            fi
+          done
+          echo "$KS_B64" | base64 -d > release.jks
+          {
+            echo "KEYSTORE_PASSWORD=$KS_PASS"
+            echo "KEY_ALIAS=$K_ALIAS"
+            echo "KEY_PASSWORD=$K_PASS"
+            echo "KEYSTORE_FILE=release.jks"
+          } >> gradle.properties
 
+      # Build PR: keystore sementara (berlaku 1 hari)
       - name: Write PR key
         if: github.event_name == 'pull_request'
         env:
@@ -191,6 +205,7 @@ jobs:
 
       - name: Build with Gradle
         run: |
+          chmod +x ./gradlew
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ./gradlew clean assembleRelease --stacktrace -PIS_PR_BUILD=true
           else
@@ -275,11 +290,31 @@ jobs:
           cp -f "$X86_64_KSUD" target/x86_64-linux-android/release/ksud
 
       - name: Prepare signing inputs
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          K_ALIAS: ${{ secrets.KEY_ALIAS }}
+          K_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "SIGN_KEYSTORE_FILE=manager/dummy.keystore" >> $GITHUB_ENV
-          echo "SIGN_KEY_ALIAS=alias" >> $GITHUB_ENV
-          echo "SIGN_KEYSTORE_PASSWORD=password" >> $GITHUB_ENV
-          echo "SIGN_KEY_PASSWORD=password" >> $GITHUB_ENV
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # PR: secrets tidak tersedia, pakai keystore dummy bawaan repo
+            echo "SIGN_KEYSTORE_FILE=manager/dummy.keystore" >> $GITHUB_ENV
+            echo "SIGN_KEY_ALIAS=alias" >> $GITHUB_ENV
+            echo "SIGN_KEYSTORE_PASSWORD=password" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASSWORD=password" >> $GITHUB_ENV
+          else
+            for v in KS_B64 KS_PASS K_ALIAS K_PASS; do
+              if [ -z "${!v}" ]; then
+                echo "::error::Secret untuk $v belum diisi"
+                exit 1
+              fi
+            done
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGN_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+            echo "SIGN_KEY_ALIAS=$K_ALIAS" >> $GITHUB_ENV
+            echo "SIGN_KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
+            echo "SIGN_KEY_PASSWORD=$K_PASS" >> $GITHUB_ENV
+          fi
 
       - name: Repack and resign
         run: |
@@ -300,4 +335,3 @@ jobs:
         with:
           name: manager
           path: dist/*.apk
-
