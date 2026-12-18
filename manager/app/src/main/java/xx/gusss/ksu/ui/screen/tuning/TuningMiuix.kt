@@ -424,7 +424,7 @@ fun TuningScreenMiuix(
                                 // kcompressd
                                 if (state.memory.kcompressdSupported) {
                                     IntInputMiuix(
-                                        title = "kcompressd",
+                                        title = "kcompressd (minutes, 0 = off)",
                                         value = state.memory.kcompressd,
                                         range = 0..256,
                                         icon = Icons.Rounded.Compress,
@@ -631,7 +631,7 @@ fun TuningScreenMiuix(
                             }
                             if (!state.scheduler.supported) {
                                 Text(
-                                    "Not Supported, this is not a FakeDreamer Kernel.",
+                                    "Headroom nodes are not supported in this kernel.",
                                     color = colorScheme.error,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

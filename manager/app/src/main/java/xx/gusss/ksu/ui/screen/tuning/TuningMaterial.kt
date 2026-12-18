@@ -372,7 +372,7 @@ fun TuningScreenMaterial(
                             item {
                                 SegmentedItemContainer {
                                     IntInputItem(
-                                        title = "kcompressd",
+                                        title = "kcompressd (minutes, 0 = off)",
                                         value = state.memory.kcompressd,
                                         range = 0..256,
                                         icon = Icons.Filled.Compress,
@@ -585,7 +585,7 @@ fun TuningScreenMaterial(
                         if (!state.scheduler.supported) {
                             item {
                                 Text(
-                                    "Not Supported, this is not a FakeDreamer Kernel.",
+                                    "Headroom nodes are not supported in this kernel.",
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
