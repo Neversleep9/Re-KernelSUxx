@@ -204,6 +204,12 @@ pub fn on_services() {
 
     info!("on_services triggered!");
     run_stage("service", ScriptWait::NoWait);
+
+    // KTune: restore persisted tuning values (opt-in, see tuning.rs)
+    if let Err(e) = crate::tuning::apply_persisted() {
+        warn!("failed to restore tuning settings: {e:#}");
+    }
+
     record_boot_stage("service", SERVICE_BOOT_ID_PATH);
 }
 

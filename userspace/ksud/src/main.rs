@@ -65,6 +65,8 @@ mod su;
 mod sulog;
 mod susfs;
 #[cfg(target_os = "android")]
+mod tuning;
+#[cfg(target_os = "android")]
 mod umount_config;
 #[cfg(target_os = "android")]
 mod unload;

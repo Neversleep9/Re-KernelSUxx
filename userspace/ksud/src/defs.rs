@@ -26,6 +26,10 @@ mod android {
     /// re-applied at post-fs-data; see umount_config.rs
     pub const UMOUNT_CONFIG_PATH: &str = concatcp!(WORKING_DIR, ".umount");
 
+    // KTune (ksud tuning) persisted preferences and watcher lock
+    pub const TUNING_CONFIG_PATH: &str = concatcp!(WORKING_DIR, "tuning.conf");
+    pub const TUNING_WATCH_LOCK_PATH: &str = concatcp!(WORKING_DIR, "tuning_watch.lock");
+
     pub const PROFILE_DIR: &str = concatcp!(WORKING_DIR, "profile/");
     pub const PROFILE_SELINUX_DIR: &str = concatcp!(PROFILE_DIR, "selinux/");
     pub const PROFILE_TEMPLATE_DIR: &str = concatcp!(PROFILE_DIR, "templates/");

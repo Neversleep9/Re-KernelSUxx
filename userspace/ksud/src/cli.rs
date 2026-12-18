@@ -181,6 +181,12 @@ enum Commands {
         command: Initrc,
     },
 
+    /// KTune: thermal / charging / scheduler / cgroup / network / memory tuning
+    Tuning {
+        #[command(subcommand)]
+        command: TuningCmd,
+    },
+
     /// Manage SUSFS (configures the built-in kernel-side SUSFS, never installs it)
     Susfs {
         #[command(subcommand)]
@@ -607,6 +613,160 @@ enum Initrc {
     Refresh,
 }
 
+#[derive(clap::Subcommand, Debug)]
+enum TuningCmd {
+    /// Show current tuning status (key=value lines)
+    Status,
+
+    /// List supported thermal profiles
+    List,
+
+    /// Apply a thermal profile (Disabled/Extreme need --confirm-dangerous)
+    Thermal {
+        /// profile index (see `ksud tuning list`)
+        index: i32,
+        /// confirm applying a dangerous profile (Disabled or Extreme)
+        #[arg(long)]
+        confirm_dangerous: bool,
+    },
+
+    /// Per-app thermal: map an app UID to a thermal profile
+    AppThermal {
+        /// app UID
+        uid: u32,
+        /// profile index (see `ksud tuning list`)
+        index: i32,
+        /// confirm mapping to a dangerous profile (Disabled or Extreme)
+        #[arg(long)]
+        confirm_dangerous: bool,
+    },
+
+    /// Per-app thermal: remove an app mapping
+    AppThermalRemove {
+        /// app UID
+        uid: u32,
+    },
+
+    /// Per-app thermal: clear every mapping
+    AppThermalClear,
+
+    /// Per-app thermal: list mappings as uid=index
+    AppThermalList,
+
+    /// Run the thermal / charge-limit watcher (internal daemon)
+    #[command(hide = true)]
+    Watch,
+
+    /// Charging: set the battery percentage at which charging stops (70-100)
+    ChargeLimit { percent: i32 },
+
+    /// Charging: enable (1) or disable (0) the percentage-based charge limit
+    ChargeLimitToggle { value: u8 },
+
+    /// Charging: toggle sysfs writable mode (1=0644, 0=0444)
+    ChargeWritable { value: u8 },
+
+    /// Charging: set the constant charge current in microamps (capped at
+    /// the device default when readable, else a 5 A hard cap)
+    ChargeCurrent { ua: u64 },
+
+    /// Enable (1) or disable (0) bypass charging
+    Bypass {
+        /// 1 to enable, 0 to disable
+        value: u8,
+    },
+
+    /// Toggle DVFS headroom (0 = enable, 1 = disable)
+    SchedSkipHeadroom { value: u8 },
+
+    /// Toggle PELT multiplier (0 = disable, 1 = enable)
+    SchedPeltMultiplier { value: u8 },
+
+    /// Toggle DVFS headroom scaling (0 = off, 1 = on)
+    SchedHrScaling { value: u8 },
+
+    /// Little cores scaling (-50..100)
+    SchedBoostHrLp {
+        #[arg(allow_negative_numbers = true)]
+        value: i32,
+    },
+
+    /// Perf cores scaling (-50..100)
+    SchedBoostHrBig {
+        #[arg(allow_negative_numbers = true)]
+        value: i32,
+    },
+
+    /// Prime core scaling (-50..30)
+    SchedBoostHrPrime {
+        #[arg(allow_negative_numbers = true)]
+        value: i32,
+    },
+
+    /// Set a cgroup tunable (uclamp keys need --allow-uclamp-override)
+    Cgroup {
+        /// background | top-app | foreground
+        name: String,
+        /// uclamp_min | uclamp_max | shares
+        key: String,
+        value: i32,
+        /// opt in to overriding UCLAMP_ASSIST/task_profiles uclamp values
+        #[arg(long)]
+        allow_uclamp_override: bool,
+    },
+
+    /// Enable (1) or disable (0) restoring tuning values across reboots
+    /// (default: disabled)
+    Persist { value: u8 },
+
+    /// Enable (1) or disable (0) also restoring dangerous entries at boot
+    /// (Disabled/Extreme thermal, cgroup uclamp, zRAM; default: disabled)
+    PersistDangerous {
+        value: u8,
+        /// confirm persisting dangerous tuning settings
+        #[arg(long)]
+        confirm_dangerous: bool,
+    },
+
+    /// Set TCP Congestion Algorithm
+    TcpCongestion { value: String },
+
+    /// Set Queueing Discipline
+    Qdisc { value: String },
+
+    /// Memory: Set swappiness (0-100)
+    Swappiness { value: i32 },
+    /// Memory: Set vfs_cache_pressure
+    VfsCache { value: i32 },
+    /// Memory: Set kcompressd
+    Kcompressd { value: i32 },
+    /// Memory: Enable/disable MGLRU (1/0)
+    Mglru { value: u8 },
+    /// Memory: Set MGLRU min_ttl_ms
+    MglruTtl { value: i32 },
+
+    /// zRAM: set size in GB (0 = auto, 2, 3, 4, 6, 8; live resize needs
+    /// --confirm-dangerous)
+    ZramSize {
+        gb: u64,
+        /// confirm reconfiguring live swap (swapoff + reset)
+        #[arg(long)]
+        confirm_dangerous: bool,
+    },
+
+    /// zRAM: set compression algorithm (live change needs
+    /// --confirm-dangerous)
+    ZramAlgorithm {
+        algorithm: String,
+        /// confirm reconfiguring live swap (swapoff + reset)
+        #[arg(long)]
+        confirm_dangerous: bool,
+    },
+
+    /// Reapply the persisted tuning settings (only when persist is on)
+    Apply,
+}
+
 pub fn run() -> Result<()> {
     android_logger::init_once(
         Config::default()
@@ -977,6 +1137,76 @@ pub fn run() -> Result<()> {
         Commands::Initrc { command } => match command {
             Initrc::Refresh => regenerate_preinit(),
         },
+        Commands::Tuning { command } => match command {
+            TuningCmd::Status => {
+                crate::tuning::print_status();
+                Ok(())
+            }
+            TuningCmd::List => {
+                crate::tuning::print_profiles();
+                Ok(())
+            }
+            TuningCmd::Thermal {
+                index,
+                confirm_dangerous,
+            } => crate::tuning::set_thermal(index, confirm_dangerous),
+            TuningCmd::AppThermal {
+                uid,
+                index,
+                confirm_dangerous,
+            } => crate::tuning::set_app_thermal(uid, index, confirm_dangerous),
+            TuningCmd::AppThermalRemove { uid } => crate::tuning::remove_app_thermal(uid),
+            TuningCmd::AppThermalClear => crate::tuning::clear_app_thermals(),
+            TuningCmd::AppThermalList => {
+                crate::tuning::print_app_thermals();
+                Ok(())
+            }
+            TuningCmd::Watch => crate::tuning::run_tuning_watch(),
+            TuningCmd::ChargeLimit { percent } => crate::tuning::set_charge_limit(percent),
+            TuningCmd::ChargeLimitToggle { value } => {
+                crate::tuning::set_charge_limit_enabled(value != 0)
+            }
+            TuningCmd::ChargeWritable { value } => crate::tuning::set_charge_writable(value != 0),
+            TuningCmd::ChargeCurrent { ua } => crate::tuning::set_charge_current(ua),
+            TuningCmd::Bypass { value } => crate::tuning::set_bypass(value != 0),
+            TuningCmd::SchedSkipHeadroom { value } => crate::tuning::set_sched_skip_headroom(value),
+            TuningCmd::SchedPeltMultiplier { value } => {
+                crate::tuning::set_sched_pelt_multiplier(value)
+            }
+            TuningCmd::SchedHrScaling { value } => crate::tuning::set_sched_hr_scaling(value),
+            TuningCmd::SchedBoostHrLp { value } => crate::tuning::set_sched_boost_hr_lp(value),
+            TuningCmd::SchedBoostHrBig { value } => crate::tuning::set_sched_boost_hr_big(value),
+            TuningCmd::SchedBoostHrPrime { value } => {
+                crate::tuning::set_sched_boost_hr_prime(value)
+            }
+            TuningCmd::Cgroup {
+                name,
+                key,
+                value,
+                allow_uclamp_override,
+            } => crate::tuning::set_cgroup_value(&name, &key, value, allow_uclamp_override),
+            TuningCmd::Persist { value } => crate::tuning::set_persist(value != 0),
+            TuningCmd::PersistDangerous {
+                value,
+                confirm_dangerous,
+            } => crate::tuning::set_persist_dangerous(value != 0, confirm_dangerous),
+            TuningCmd::TcpCongestion { value } => crate::tuning::set_tcp_congestion(&value),
+            TuningCmd::Qdisc { value } => crate::tuning::set_qdisc(&value),
+            TuningCmd::Swappiness { value } => crate::tuning::set_swappiness(value),
+            TuningCmd::VfsCache { value } => crate::tuning::set_vfs_cache_pressure(value),
+            TuningCmd::Kcompressd { value } => crate::tuning::set_kcompressd(value),
+            TuningCmd::Mglru { value } => crate::tuning::set_mglru(value != 0),
+            TuningCmd::MglruTtl { value } => crate::tuning::set_mglru_ttl(value),
+            TuningCmd::ZramSize {
+                gb,
+                confirm_dangerous,
+            } => crate::tuning::set_zram_size(gb, confirm_dangerous),
+            TuningCmd::ZramAlgorithm {
+                algorithm,
+                confirm_dangerous,
+            } => crate::tuning::set_zram_algorithm(&algorithm, confirm_dangerous),
+            TuningCmd::Apply => crate::tuning::apply_persisted(),
+        },
     };
 
     if let Err(e) = &result {
@@ -987,7 +1217,7 @@ pub fn run() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Args, Commands};
+    use super::{Args, Commands, TuningCmd};
     use clap::Parser;
     use std::path::PathBuf;
 
@@ -1008,6 +1238,57 @@ mod tests {
             ),
             _ => panic!("expected late-load command"),
         }
+    }
+
+    #[test]
+    fn tuning_guard_flags_parse() {
+        let parse = |argv: &[&str]| {
+            let args = Args::try_parse_from(argv).unwrap();
+            let Commands::Tuning { command } = args.command else {
+                panic!("expected tuning command");
+            };
+            command
+        };
+        assert!(matches!(
+            parse(&["ksud", "tuning", "thermal", "0"]),
+            TuningCmd::Thermal {
+                index: 0,
+                confirm_dangerous: false
+            }
+        ));
+        assert!(matches!(
+            parse(&["ksud", "tuning", "thermal", "2", "--confirm-dangerous"]),
+            TuningCmd::Thermal {
+                index: 2,
+                confirm_dangerous: true
+            }
+        ));
+        assert!(matches!(
+            parse(&["ksud", "tuning", "sched-boost-hr-lp", "-50"]),
+            TuningCmd::SchedBoostHrLp { value: -50 }
+        ));
+        assert!(matches!(
+            parse(&[
+                "ksud",
+                "tuning",
+                "cgroup",
+                "top-app",
+                "uclamp_min",
+                "20",
+                "--allow-uclamp-override"
+            ]),
+            TuningCmd::Cgroup {
+                allow_uclamp_override: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            parse(&["ksud", "tuning", "zram-size", "4"]),
+            TuningCmd::ZramSize {
+                gb: 4,
+                confirm_dangerous: false
+            }
+        ));
     }
 
     #[test]
